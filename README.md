@@ -18,7 +18,7 @@ This is a beta version.
 
 ## Build
 
-Needs Node, a JDK and the Android SDK. The bundled texts are not in git: unpack `data-15.tgz` from the release `app-data` into `app/data`.
+Needs Node, a JDK and the Android SDK. The bundled texts are not in git: unpack `data-17.tgz` from the release `app-data` into `app/data`.
 
 ```
 node app/build_web.mjs

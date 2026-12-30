@@ -62,7 +62,7 @@ const OPS = {
   async prepare(bytes, bible) { const mod = await read(bytes); if (mod.latin || mod.lsj) return { choices: {} }; return bible ? { choices: (await detectNumbering(mod)).choices, books: await booksOf(mod) } : { cover: await coverage(mod) }; },
   /** For a commentary downloaded before the app asked for this */
   async cover(bytes) { return coverage(await read(bytes)); },
-  async open(name, bytes, choices) { const mod = await read(bytes); OPEN.set(name, { mod, num: mod.articles || mod.latin || mod.lsj ? null : new Numbering(choices, mod.v11n) }); return { books: mod.v11n && !mod.commentary ? await booksOf(mod) : mod.books().map(b => b.osis) }; },
+  async open(name, bytes, choices, books) { const mod = await read(bytes); OPEN.set(name, { mod, num: mod.articles || mod.latin || mod.lsj ? null : new Numbering(choices, mod.v11n) }); return { books: books ?? (mod.v11n && !mod.commentary ? await booksOf(mod) : mod.books().map(b => b.osis)) }; },
   book(name, book, words) { const { mod, num } = OPEN.get(name); return bookRows(mod, num, book, words); },
   /** What a search needs of a whole text (search.js): of a module, or without bytes of a text that came with the app */
   async index(bytes, choices, text, l, books) {

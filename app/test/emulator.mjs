@@ -15,13 +15,22 @@ const until = async (x, ms = 10000) => { const t = Date.now(); for (;;) { const 
 const see = async (what, x, info) => { const r = await until(x); const ok = !!r && !String(r).startsWith('!!'); if (!ok) shot('fail-' + what.replace(/[^\p{L}\d]+/gu, '-').slice(0, 50)); check(what, ok, info ? await js(info) : ok ? '' : r ?? ''); };
 const calm = ms => js(`if (!window.STIR) { window.STIR = { t: 0 }; const f = () => { STIR.t = performance.now(); }; new MutationObserver(f).observe(document, { subtree: true, childList: true, attributes: true, characterData: true }); addEventListener('scroll', f, { capture: true, passive: true }); }
   const end = performance.now() + ${ms}; STIR.t = performance.now(); while (performance.now() < end && (performance.now() - STIR.t < 300 || document.getAnimations().some(a => a.timeline === document.timeline && a.playState === 'running'))) await new Promise(r => setTimeout(r, 50));`);
+function lost(method, params, r) {
+  console.log('FAIL the page stopped answering', method, String(params.expression ?? '').slice(0, 200), 'pid ' + (() => { try { return sh('pidof', ID); } catch { return 'gone'; } })());
+  console.log(String(adb('logcat', '-d', '-b', 'crash')).slice(-6000));
+  console.log(String(adb('logcat', '-d', '-b', 'main,system')).split('\n').filter(l => /FATAL|AndroidRuntime|Fatal signal| DEBUG |Killing [0-9]+:io.github|biblereader.*died|died.*biblereader|ANR in|lowmemorykiller|Render process|cr_ChildProcess/.test(l)).slice(-60).join('\n'));
+  try { console.log(sh('dumpsys', 'activity', 'activities').match(/topResumedActivity[^\n]*/)?.[0]); writeFileSync('screens/fail-lost.png', adb('exec-out', 'screencap', '-p')); } catch (e) { console.log(String(e)); }
+  process.exit(1);
+}
 async function start() {
+  try { sh('logcat', '-G', '16M'); } catch { }
   sh('am', 'start', '-W', '-n', ID + '/.MainActivity'); ws?.close(); let page;
   for (let i = 0; i < 60 && !page; i++) { await W(500); try { const pid = sh('pidof', ID); if (!/^\d+$/.test(pid)) continue; adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid); page = (await (await fetch('http://127.0.0.1:9222/json', { signal: AbortSignal.timeout(3000) })).json()).find(x => x.type === 'page'); } catch { } }
   if (!page) { console.log(String(adb('logcat', '-d', '-t', '200', '--pid=' + sh('pidof', ID)))); throw new Error('The app did not start'); }
   ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const wait = new Map();
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) wait.get(m.id)?.(m.result); else if (m.method === 'Runtime.exceptionThrown') check('no script errors', false, m.params.exceptionDetails.exception?.description ?? ''); };
-  const cdp = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); }); await cdp('Runtime.enable');
+  const cdp = (method, params = {}) => new Promise(r => { const n = ++id, t = setTimeout(() => lost(method, params, r), 40000); wait.set(n, v => { clearTimeout(t); r(v); }); ws.send(JSON.stringify({ id: n, method, params })); });
+  ws.onclose = () => console.log('the page’s debugger connection closed'); await cdp('Runtime.enable');
   js = async x => { const r = await cdp('Runtime.evaluate', { expression: `(async()=>{${x}})()`, awaitPromise: true, returnByValue: true }); return r.exceptionDetails ? '!! ' + r.exceptionDetails.exception?.description : r.result?.value; };
   for (let i = 0; i < 60 && !(await js(`return typeof P !== 'undefined' && P.length && P[0].run.childElementCount > 0`) === true); i++) await W(250);
 }

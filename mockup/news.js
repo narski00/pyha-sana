@@ -1,24 +1,30 @@
 'use strict';
 // What is new: shown once, at the first start after an update. Written anew for each version given out (v is versionName in app/android/app/build.gradle; test_names.js compares them), short, for every reader.
 const NEWS = {
-  v: '0.5',
+  v: '0.52',
   fi: [
-    ['Lukusuunnitelma', 'Uusi suunnitelma on yksinkertaisempi: tarkemmat valinnat ovat Muokkaa-kohdassa. Psalmin voi lukea joka päivä, ja järjestykseen voi lisätä kirjoja.'],
-    ['Pyhäpäivän tekstit', 'Seuraavan sunnuntain tai juhlan tekstit näkyvät kirjojen yläpuolella. Asetuksista ne saa pois.'],
-    ['Työpöydät', 'Poista työpöytä vetämällä se roskakoriin. Muokkaustilan napit ovat nyt alhaalla.'],
-    ['Palaute', 'Asetusten lopussa voi ilmoittaa viasta tai toiveesta.'],
+    ['Nopeampi ja vakaampi', 'Työpöytä avautuu heti myös ensimmäisellä kerralla, eikä teksti enää värähdä.'],
+    ['Ikkunoiden muokkaus', 'Napauta kortin numeroa ja säädä tekstin koko. Taikasauva asettelee ikkunat, nuoli kumoaa muutokset. Vahingossa suljetun ikkunan saa takaisin.'],
+    ['Työpöydät', 'Käytössä oleva työpöytä on kehystetty punaisella. Katkoviiva kertoo, että se on muuttunut ja sen voi tallentaa.'],
+    ['Haku', 'Latinalaisin kirjaimin kirjoitettu sana löytää myös kreikan ja heprean. Osumasta pääsee takaisin hakuun.'],
+    ['Alkukielen sana', 'Sanaa napauttamalla näet sen kaikki esiintymät ja juuri tämän muodon.'],
+    ['Viittaukset tekstin vieressä', 'Asetuksista ne voi näyttää jakeen jälkeen tai marginaalissa.'],
   ],
   en: [
-    ['Reading plan', 'A new plan is simpler: the finer choices are under Customise. A psalm can be read every day, and books can be added to the order.'],
-    ['Holy day readings', 'The passages of the next Sunday or feast are shown above the books. They can be switched off in the settings.'],
-    ['Workspaces', 'Delete a workspace by dragging it to the bin. The buttons of the edit page are now at the bottom.'],
-    ['Tell us', 'At the end of the settings you can report a problem or a wish.'],
+    ['Quicker and steadier', 'A workspace opens at once, also the first time, and the text no longer trembles.'],
+    ['Arranging windows', 'Tap the number on a card to set the size of its text. The wand arranges the windows, the arrow undoes. A window closed by mistake can be had back.'],
+    ['Workspaces', 'The one in use has a red frame. A dashed frame means it has changed and can be saved.'],
+    ['Search', 'A word typed in Latin letters also finds Greek and Hebrew. From a hit you can go back to the search.'],
+    ['A word of the originals', 'Tap a word to see all its occurrences, or just this form.'],
+    ['References beside the text', 'In the settings they can be shown after the verse or in the margin.'],
   ],
   sv: [
-    ['Läsplanen', 'En ny plan är enklare: de finare valen finns under Anpassa. En psalm kan läsas varje dag, och böcker kan läggas till i ordningen.'],
-    ['Helgdagens texter', 'Nästa söndags eller högtids texter visas ovanför böckerna. De kan stängas av i inställningarna.'],
-    ['Skrivbord', 'Ta bort ett skrivbord genom att dra det till papperskorgen. Redigeringslägets knappar finns nu nere.'],
-    ['Berätta för oss', 'Längst ned i inställningarna kan du rapportera ett fel eller önskemål.'],
+    ['Snabbare och stadigare', 'Ett skrivbord öppnas genast, också första gången, och texten darrar inte längre.'],
+    ['Ordna fönstren', 'Tryck på kortets siffra för att ställa in textens storlek. Trollstaven ordnar fönstren, pilen ångrar. Ett fönster som stängts av misstag kan fås tillbaka.'],
+    ['Skrivbord', 'Det som används har röd ram. Streckad ram betyder att det har ändrats och kan sparas.'],
+    ['Sökning', 'Ett ord skrivet med latinska bokstäver hittar också grekiska och hebreiska. Från en träff kan du gå tillbaka till sökningen.'],
+    ['Ett ord på grundspråket', 'Tryck på ett ord för att se alla förekomster, eller just denna form.'],
+    ['Hänvisningar vid texten', 'I inställningarna kan de visas efter versen eller i marginalen.'],
   ],
 };
 // three cards for a new reader, each skippable; later from the (i) page

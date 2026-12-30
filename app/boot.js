@@ -39,7 +39,7 @@ function worker() {
   return { ask, end: () => w.terminate() };
 }
 const reader = worker(), numKey = c => 'num:' + c.name + ':' + c.get('Version');
-const open = conf => timed(conf.name + ': avaus', async () => reader.ask('open', conf.name, await phone.read(conf.name), JSON.parse(localStorage.getItem(numKey(conf)) || '{}')));
+const open = conf => timed(conf.name + ': avaus', async () => reader.ask('open', conf.name, await phone.read(conf.name), JSON.parse(localStorage.getItem(numKey(conf)) || '{}'), booksKept(conf) && [...booksKept(conf)]));
 
 // Which books each Bible has, and by which release of ours its numbering was worked out
 const booksKey = c => 'books:' + c.name + ':' + c.get('Version'), booksKept = c => { const x = JSON.parse(localStorage.getItem(booksKey(c)) || 'null'); return x?.v === NUMBERING_V ? new Set(x.books) : null; };
@@ -117,6 +117,8 @@ const SRC = {
     if (localStorage.getItem('own')) addOwn();
     UI.prune();
   },
+  /** Reads beforehand what the reader's workspaces and last texts need of the book being read, so that their first showing is as quick as the later ones. One at a time: what the reader asks for meanwhile goes between */
+  async warm(keys, b) { for (const k of new Set(keys)) { const m = MODS.get(k); if (m) await (m.bible ? this.load(k, b) : m.open.catch(() => { })); } },
   /** The search index of a text: the one kept, else worked out now */
   index: async t => await kept(t) ?? makeIndex(t),
   has: (t, b) => { const m = MODS.get(t), rare = BOOK[b].i >= RARE; return m?.books ? m.books.has(b) : !rare; }, // until the module has been opened: perhaps
@@ -202,9 +204,9 @@ async function catalogue() {
   return list;
 }
 async function library() {
-  const { ABOUT } = await import('./about.js').catch(e => { fail(e); return { ABOUT: {} }; }), say = k => ABOUT[k]?.[{ fi: 0, en: 1, sv: 2 }[UI.S.lang]];
   const { sheet, T, S, $, draw, closeSheet } = UI, back = `<button class="lnk" data-back>‹ ${T('back')}</button><input id="lf" type="text" placeholder="${T('find')}" autocomplete="off" spellcheck="false">`;
   sheet(`<p class="mut">${T('load')}</p>`, back); $('#sh').onclick = e => { if (e.target.closest('[data-back]')) $('#bTxt').onclick(); };
+  const { ABOUT } = await import('./about.js').catch(e => { fail(e); return { ABOUT: {} }; }), say = k => ABOUT[k]?.[{ fi: 0, en: 1, sv: 2 }[UI.S.lang]];
   let list; try { list = (await catalogue()).filter(x => !BUNDLED.has(x.c.name) || MODS.has('m:' + x.c.name)); } catch (e) { fail(e); return $('#sb').innerHTML = `<p class="mut">${T('dlfail')}</p>`; }
   // the texts that come with the app: they can be opened, not removed
   for (const [k, l] of [['KR38', 'fi'], ['SBL', 'grc'], ['WLC', 'hbo']]) list.push({ own: k, l, c: Object.assign(new Map([['Description', ''], ['Lang', l], ['ModDrv', 'zText']]), { name: k }) });

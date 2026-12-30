@@ -1,5 +1,15 @@
 # Changes
 
+## 0.52 (beta)
+
+- A workspace opens quickly also the first time, and the text no longer trembles.
+- Editing windows: the text size on each card, a wand that arranges the windows, undo; a window closed by mistake can be had back.
+- The workspace in use has a red frame, dashed when it has changed and can be saved.
+- A word typed in Latin letters also finds Greek and Hebrew; from a hit you can go back to the search.
+- Tap a Greek or Hebrew word to find all its occurrences, or just that form.
+- Cross-references can be shown after the verse or in the margin.
+- The Apocrypha in three parts, with notes.
+
 ## 0.5 (beta)
 
 - Reading plan: a simpler page for a new plan; a psalm a day as a switch; books can be added to the order.

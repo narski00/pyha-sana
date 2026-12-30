@@ -104,9 +104,9 @@ try {
   });
   await part('edit', async () => {      // L3, work spaces
     await go(three, 'S.aside=[];' + odd); const before = await boxes(); await js('EDIT.set(true)'); await W(400); await shot('edit');
-    ok('views, save and reset in the edit mode', await js('return !$("#eviews").hidden && $("#eviews").children.length===3 && !!$("#esave").textContent && !!$("#ereset").textContent'));
+    ok('views, save and reset in the edit mode', await js('return !$("#eviews").hidden && $("#eviews").children.length===3 && !!$("#esave").textContent && !!$("#ewand").getAttribute("aria-label")'));
     await tap(`$('#esave')`); await js(`$('#wn').value='Oma'`); await tap(`$('#sb [data-wk]')`); ok('saved as a new work space', await js('return S.spaces.map(w=>w.n).join()') === 'Oma');
-    await tap(`$('#ereset')`); await W(600); const reset = await boxes(); ok('reset gives even windows', reset !== before && await js('return P.every(p=>p.el.offsetWidth>150&&p.el.offsetHeight>150)'), reset);
+    await tap(`$('#ewand')`); await W(600); const reset = await boxes(); ok('reset gives even windows', reset !== before && await js('return P.every(p=>p.el.offsetWidth>150&&p.el.offsetHeight>150)'), reset);
     await js('EDIT.set(false); EDIT.open(S.spaces[0])'); await W(900); ok('the work space brings its arrangement back', await boxes() === before, [before, await boxes()]);
     await js('S.open={};choose()'); await W(300); await js(`S.tree={}; S.texts=['KR38','SBL']; await draw(S.v); choose.base=null; closeSheet(); choose()`); await W(600); await tap(`document.querySelector('#sb [data-t=WLC]')`); await W(900);
     ok('the number changes and a work space has just these: its arrangement', await boxes() === before, [before, await boxes(), await names()]); await js('closeSheet(); S.spaces=[]');

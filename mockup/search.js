@@ -217,7 +217,7 @@ const index = t => INDEX[t] ??= (async () => {
 })().catch(e => { delete INDEX[t]; throw e; });
 // Latin letters for Greek (beta code, as in Hermeneus) and Hebrew (as it sounds: hebrew-latin.js). The signs of the search stay; null: cannot be meant so
 const BETA = { a: 'α', b: 'β', g: 'γ', d: 'δ', e: 'ε', z: 'ζ', h: 'η', q: 'θ', i: 'ι', k: 'κ', l: 'λ', m: 'μ', n: 'ν', c: 'ξ', o: 'ο', p: 'π', r: 'ρ', s: 'σ', t: 'τ', u: 'υ', f: 'φ', x: 'χ', y: 'ψ', w: 'ω' };
-async function fromLatin(t, text) {
+async function fromLatin(t, text, close) {
   const l = TEXTS[t].l; if (!/[a-z]/i.test(text) || /[^\x00-\x7f“”„»«…–—]/.test(text)) return null; const D = await index(t); if (!D) return null; let lost = false;
   const word = w => {
     if (/^\d/.test(w)) return w;      // 1v, 0c: a distance
@@ -228,7 +228,7 @@ async function fromLatin(t, text) {
       for (const [k, h] of D.heads) if (rank.has(k)) L.push([bare(h), h, rank.get(k), h]); for (const [s, K] of D.raw) { const k = [...K.keys()].sort((a, b) => (rank.get(a) || 9999) - (rank.get(b) || 9999))[0]; if (k) L.push([bare(s), s, rank.get(k), head.get(k) || '']); }
       D.sounds = HebLatin.index(L); D.nameSounds = HebLatin.index(L.filter(x => x[1] === x[3] && /\S[ ־]\S/.test(x[1])));
     }
-    const g = HebLatin.guess(D.sounds, w)[0]; if (!g) lost = true; return g ?? w;
+    const g = HebLatin.guess(D.sounds, w)[0]; if (!g || close && HebLatin.apart(w, g) > (w.length > 5 ? 1 : 0)) lost = true; /* one letter off in a long word: a sheva heard or not, b(e)reshit */  return g ?? w;
   };
   // names of two words (beer sheva, bet-lechem); ve-ahavta is one word
   if (l === 'hbo') { word('a'); lost = false; text = text.replace(/\b(ve|va|u|ha|ba|be|la|le|li|mi|me|ka|ke|she)-(?=[a-z])/gi, '$1').replace(/[a-z'`]+(?:[ -]+[a-z'`]+)+/gi, run => {
@@ -255,8 +255,8 @@ async function search(t, text) {
 const csvOf = (rows, sep = (1.5).toLocaleString().includes(',') ? ';' : ',') => '\ufeff' + rows.map(r => r.map(x => /[";,\r\n]/.test(x) ? `"${String(x).replace(/"/g, '""')}"` : x).join(sep)).join('\r\n') + '\r\n';
 /** The words of a verse found */
 const textAt = async (t, r) => (await load(t + '/' + r[0]))?.[r[1]]?.[r[4]]?.[2] ?? '';
-function marked(x, at) {
-  let i = -1; const on = new Set(at); if (typeof x !== 'string') return x.map((w, j) => (on.has(j) ? `<mark>${esc(w[0])}</mark>` : esc(w[0])) + esc(w[4])).join('');
+function marked(x, at, apart) {
+  let i = -1; const on = new Set(at); if (typeof x !== 'string') return x.map((w, j) => { const m = on.has(j) ? `<mark>${esc(w[0])}</mark>` : esc(w[0]); return (apart ? `<span data-wi="${j}">${m}</span>` : m) + esc(w[4]); }).join('');
   let h = '', p = 0; for (const m of x.matchAll(TOKEN)) { i++; h += esc(x.slice(p, m.index)) + (on.has(i) ? `<mark>${esc(m[0])}</mark>` : esc(m[0])); p = m.index + m[0].length; } return h + esc(x.slice(p));
 }
 /** Only the words found with a few around them, … between: for a hit of several verses. n: how many words to show on each side */
