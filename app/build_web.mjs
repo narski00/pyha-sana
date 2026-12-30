@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 const APP = dirname(fileURLToPath(import.meta.url)), ROOT = dirname(APP), OUT = join(APP, 'www');
 mkdirSync(OUT, { recursive: true });
 for (const f of ['ref.js', 'bible-search.js', 'hebrew-latin.js', 'search.js', 'authors.js', 'groups.js', 'layout.js', 'card.js', 'refs.js', 'plan.js', 'planview.js', 'app.js', 'windows.js', 'news.js', 'marks.js', 'herm.js', 'holy.js', 'update.js']) cpSync(join(ROOT, 'mockup', f), join(OUT, f));
-for (const f of ['boot.js', 'own.js', 'worker.js', 'names.js', 'about.js']) cpSync(join(APP, f), join(OUT, f)); cpSync(join(ROOT, 'reader', 'src'), join(OUT, 'reader'), { recursive: true }); cpSync(join(APP, 'fonts'), join(OUT, 'fonts'), { recursive: true });
+for (const f of ['boot.js', 'own.js', 'worker.js', 'names.js', 'about.js']) cpSync(join(APP, f), join(OUT, f)); cpSync(join(ROOT, 'reader', 'src'), join(OUT, 'reader'), { recursive: true, filter: f => !f.endsWith('sermons.js') }); cpSync(join(APP, 'fonts'), join(OUT, 'fonts'), { recursive: true });
 // what boot.js reads by way of reader/index.js
 const IMPORTED = new Set(); (function follow(f) { if (IMPORTED.has(f)) return; IMPORTED.add(f); for (const [, g] of readFileSync(join(ROOT, 'reader', 'src', f), 'utf8').matchAll(/(?:from|import)\s*['"]\.\/([\w-]+\.js)['"]/g)) follow(g); })('index.js');
 let h = readFileSync(join(ROOT, 'mockup', 'index.html'), 'utf8');

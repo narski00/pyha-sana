@@ -1,4 +1,4 @@
-// The wishes of 29 Dec 2026 (PLAN.md, version 0.36) in the real page, in Chrome without a window.
+// The wishes of 29 Dec 2026 (version 0.36) in the real page, in Chrome without a window.
 //   node app/build_web.mjs; node app/test/wishes36.mjs [folder for screenshots] [names of the parts to run]
 import { spawn } from 'node:child_process'; import { createRequire } from 'node:module'; import { join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('../../mockup/try/browser.js'), PORT = 8799, [shots, ...only] = process.argv.slice(2), W = ms => new Promise(r => setTimeout(r, ms));

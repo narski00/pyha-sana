@@ -1,7 +1,7 @@
 // Places where a module CrossWire gives out is itself at fault: verses under another number than in the printed Bible, the end of a verse at the start of the next, scraps of headings.
 // These Bibles may not be given out changed, so they are put right as they are read, and no text of theirs stands here: only where, and what kind of fault.
 // One exception: the lost ends of four verses of KR 92 (`end`), some 18 words, and four smaller gaps (`word`: Deut 32:30, Judg 12:6, Job 6:1, Isa 66:24), eight words and a letter. Nothing is added to it without asking.
-// Each list holds for one version of a module; a newer one is read as it is. Found and checked 26 Dec 2026 (DECISIONS.md): KR 92 against raamattu.fi and a printed copy, the others by their own signs.
+// Each list holds for one version of a module; a newer one is read as it is. Found and checked 26 Dec 2026: KR 92 against raamattu.fi and a printed copy, the others by their own signs.
 import { plainText } from './markup.js';
 
 const words = s => s.trim().split(/\s*;\s*/).filter(Boolean);
