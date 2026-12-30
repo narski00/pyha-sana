@@ -1,0 +1,6 @@
+{
+  "appId": "io.github.narski00.biblereader",
+  "appName": "Pyhä Sana",
+  "webDir": "www",
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": true }
+}

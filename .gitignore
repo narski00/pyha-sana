@@ -1,0 +1,26 @@
+# secrets
+.env*
+*.keystore
+keystore.properties
+# builds and dependencies
+node_modules/
+dist/
+build/
+.gradle/
+local.properties
+*.apk
+*.aab
+# Bible modules and downloaded data: never in git (copyright)
+external/
+modules/
+*.bzz
+*.bzv
+*.bzs
+# built by mockup/build.py
+mockup/data/
+
+# the app: put together by app/build_web.mjs; the data comes from the release app-data
+app/www/
+screens/
+app/data/
+*.p12

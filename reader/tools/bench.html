@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>reader bench</title><pre id="o"></pre>
+<script type="module">
+import { benchZip } from './bench.js';
+const o = document.getElementById('o'), say = s => { o.textContent += s + '\n'; };
+say(navigator.userAgent);
+try {
+  for (const n of (new URLSearchParams(location.search).get('m') ?? 'FinPR').split(','))
+    await benchZip(n, new Uint8Array(await (await fetch(`/zips/${n}.zip`)).arrayBuffer()), say);
+} catch (e) { say('FAILED ' + e.stack); }
+say('done');
+fetch('/result', { method: 'POST', body: o.textContent });
+</script>

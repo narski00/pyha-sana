@@ -1,0 +1,8 @@
+{
+  "name": "bible-reader-app",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Test app: the mock-up with real modules from CrossWire (Capacitor, Android)",
+  "dependencies": { "@capacitor/android": "^9.0.0", "@capacitor/app": "^9.0.0", "@capacitor/core": "^9.0.0" },
+  "devDependencies": { "@capacitor/cli": "^9.0.0" }
+}

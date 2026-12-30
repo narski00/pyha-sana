@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- page: the first picture at the start; bar: behind the status and navigation bars until the page has told its own (mockup/index.html) -->
+<resources>
+    <color name="page">#FAF8F3</color>
+    <color name="bar">#DDD6C6</color>
+</resources>
