@@ -14,7 +14,7 @@ android {
         applicationId "io.github.narski00.biblereader"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode Integer.parseInt(System.getenv("BUILD_NUMBER") ?: "1")
-        versionName "0.52" // raised by 0.01 for each version given to the user; the build number tells builds of one version apart
+        versionName "0.55" // raised by 0.01 for each version given to the user; the build number tells builds of one version apart
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

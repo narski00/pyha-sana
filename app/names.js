@@ -9,6 +9,7 @@ export const NAMES = {
   GerBoLut: ['Luther 1545', 'Luther 1545, moderne Rechtschreibung'], GerMenge: ['Menge', 'Menge-Bibel 1939'], GerSch: ['Schlachter', 'Schlachter-Bibel 1951'], GerZurcher: ['Zürcher', 'Zürcher Bibel 1931'],
   GerElb1905: ['Elberfelder', 'Elberfelder Bibel 1905'], GerElb1871: ['Elberfelder 1871', 'Elberfelder Bibel 1871'], GerTafel: ['Tafelbibel', 'Tafelbibel 1911'], GerTextbibel: ['Textbibel', 'Textbibel 1906'],
   GerAlbrecht: ['Albrecht', 'Albrecht, Neues Testament und Psalmen'], GerReinhardt: ['Reinhardt', 'Reinhardt, Evangelien'], GerNeUe: ['NeÜ', 'Neue evangelistische Übersetzung'], GerGruenewald: ['Grünewald', 'Grünewaldbibel 1924'], GerAllioli1839: ['Allioli', 'Allioli-Bibel 1839'],
+  Brenton: ['Brent', 'Brenton English Septuagint'], FinARK: ['ARK', 'Avoin Raamatunkäännös (ARK)'], PssSol: ['Ps. Sal', 'Psalms of Solomon (G. B. Gray, 1913)'],
   KJV: ['KJV', 'King James Version'], KJVA: ['KJV + Apocrypha', 'King James Version with Apocrypha'], ASV: ['ASV', 'American Standard Version 1901'], YLT: ['YLT', 'Young’s Literal Translation 1898'],
   Vulgate: ['Vulgata', 'Biblia Sacra Vulgata'], VulgClementine: ['Vulgata Clem.', 'Vulgata Clementina'],
   LXX: ['LXX', 'Septuaginta (Rahlfs)'], OSHB: ['OSHB', 'Open Scriptures Hebrew Bible'],

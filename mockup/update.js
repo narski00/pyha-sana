@@ -15,15 +15,26 @@ function releaseOf(json, build) {
 }
 
 let updKept = null, updAsked = false;
+const updToday = () => new Date().toLocaleDateString('sv');
+const updStored = () => { try { updKept ??= JSON.parse(localStorage.getItem('br-upd')); } catch { } return updKept?.rel?.build > window.SRC?.build ? updKept.rel : null; };
+/** The red dot on the settings: a newer version that the reader has not yet seen there today */
+function updDot() { const r = window.SRC?.build ? updStored() : null; $('#bSet').classList.toggle('upd', !!r && !(S.updSeen?.build === r.build && S.updSeen.day === updToday())); }
+/** The settings have been opened, with the offer in sight */
+if (typeof window !== 'undefined') window.updSeen = () => { const r = window.SRC?.build ? updStored() : null; if (!r) return; S.updSeen = { build: r.build, day: updToday() }; save(); updDot(); };
+const updAsk = () => SRC.release(RELEASES).then(t => { updKept = { at: Date.now(), rel: releaseOf(t, SRC.build) }; try { localStorage.setItem('br-upd', JSON.stringify(updKept)); } catch { } });
+/** "Check now" in the settings */
+async function updateCheck() {
+  if (!window.SRC?.build) return toast(T('updNone'));
+  try { await updAsk(); } catch { return toast(T('fail')); }
+  if (!updStored()) return toast(T('updNone')); updDot(); if ($('#sh').dataset.opt && !$('#sheet').hidden) options();
+}
+if (typeof document !== 'undefined') addEventListener('visibilitychange', () => { if (!document.hidden && window.SRC) { updAsked = false; updateNow(updDot); updDot(); } });
 /** The newer version, if one is known; asks again when the answer is a day old, and calls `again` when a new one is found */
 function updateNow(again) {
   if (!window.SRC?.build) return null;
-  try { updKept ??= JSON.parse(localStorage.getItem('br-upd')); } catch { }
-  if (!updAsked && !(Date.now() - updKept?.at < 864e5)) {
-    updAsked = true;
-    SRC.release(RELEASES).then(t => { updKept = { at: Date.now(), rel: releaseOf(t, SRC.build) }; try { localStorage.setItem('br-upd', JSON.stringify(updKept)); } catch { } if (updKept.rel) again?.(); }).catch(() => { });      // no network, or nothing published yet
-  }
-  return updKept?.rel?.build > SRC.build ? updKept.rel : null;      // once installed it is no longer newer
+  updStored();
+  if (!updAsked && S.updAuto !== false && !(Date.now() - updKept?.at < 864e5)) { updAsked = true; updAsk().then(() => { if (updKept.rel) again?.(); }).catch(() => { }); }      // no network, or nothing published yet
+  return updStored();      // once installed it is no longer newer
 }
 const updateLine = again => { const r = updateNow(again); return r ? `<div class="set upd"><span>${T('newv')} ${esc(r.v)}</span><button class="lnk" data-upd>${T('upd')}</button></div>` : ''; };
 /** The tap on "Update": fetched, then Android's installer */

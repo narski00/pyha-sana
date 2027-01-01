@@ -46,6 +46,7 @@ public class ModulesPlugin extends Plugin {
 
     private static final String SOURCE = "https://www.crosswire.org/ftpmirror/pub/sword/";
     private static final String OURS = "https://github.com/narski00/bible-commentaries/releases/download/files/";
+    private static final String EBIBLE = "https://ebible.org/sword/zip/";
     private static final String CALENDAR = "https://www.luterilainen.net/kirkkovuosi-kalenteri/lista/?ical=1"; // the Sunday readings, this one address only
     private static final String RELEASES = "https://api.github.com/repos/narski00/pyha-sana/releases?per_page=10";
     private static final String RELEASED = "https://github.com/narski00/pyha-sana/releases/download/"; // newer versions of the app
@@ -94,7 +95,7 @@ public class ModulesPlugin extends Plugin {
         worker.execute(() -> {
             try {
                 String url = call.getString("url", "");
-                if (!(url.startsWith(SOURCE) || url.startsWith(OURS) || url.equals(CALENDAR) || url.equals(RELEASES)) || url.contains("..")) throw new IOException("Only from CrossWire or our own list");
+                if (!(url.startsWith(SOURCE) || url.startsWith(OURS) || url.startsWith(EBIBLE) || url.equals(CALENDAR) || url.equals(RELEASES)) || url.contains("..")) throw new IOException("Only from CrossWire or our own list");
                 call.resolve(new JSObject().put("size", fetch(url, file(call.getString("name")))));
             } catch (Exception e) {
                 call.reject(e.getMessage() == null ? e.toString() : e.getMessage());

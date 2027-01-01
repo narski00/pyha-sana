@@ -29,7 +29,7 @@ async function planName(x) {
 const planRead = (k, i) => (S.plans[k].open ?? []).includes(i), planLeft = (k, i) => PLAN.on[k].day.findIndex((x, j) => j !== i && !planRead(k, j));
 /** In the text, after the last verse of a passage */
 async function planEnd(b, c, v) {
-  let h = ''; for (const [k, i] of PLAN.ends.get(`${b}.${c}.${v}`) ?? []) { if (planRead(k, i)) continue; const n = planLeft(k, i); h += `<button class="pend" data-plan="${k}.${i}">${n < 0 ? T('pdone') + ' ✓' : esc(await planName(PLAN.on[k].day[n])) + ' ›'}</button>`; } return h;
+  if (S.plansOn === false) return ''; let h = ''; for (const [k, i] of PLAN.ends.get(`${b}.${c}.${v}`) ?? []) { if (planRead(k, i)) continue; const n = planLeft(k, i); h += `<button class="pend" data-plan="${k}.${i}">${n < 0 ? T('pdone') + ' ✓' : esc(await planName(PLAN.on[k].day[n])) + ' ›'}</button>`; } return h;
 }
 /** A passage has been read to its end: on to the next, or the day is done */
 async function planNext(at) {
@@ -44,18 +44,28 @@ async function planDayDone(k, again) {
 const planDate = (s, o = { weekday: 'short', day: 'numeric', month: 'numeric' }) => dayOf(s).toLocaleDateString(S.lang, o);
 /** Passages, each with its tick and the way to it. attr: of the ticks; on: is it read? */
 const planChips = async (day, attr, k, on) => `<div class="chips pcs">${(await Promise.all(day.map(async (x, i) => { const n = esc(await planName(x)); return `<span${on(i) ? ' class="read"' : ''}><button class="ptk" ${attr}="${k}.${i}" role="checkbox" aria-checked="${on(i)}" aria-label="${T('pdone')}: ${n}">${TICK}</button><button data-pi="${[x.b, x.c, x.v]}">${n}</button></span>`; }))).join('')}</div>`;
+const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19zM14.5 6.5l3 3"/></svg>';
+/** On the search page: one line with the next passage of the day and how many more there are; open, all of it. The pencil: the plan itself */
+async function planLine() {
+  await planReady(); if (!PLAN.on.length) return `<div class="pline"><button class="pfold" data-pnew>${T('plan')}</button><span class="pr"><button class="lnk" data-pnew>${T('pbegin')} ›</button></span></div>`;
+  const open = !!S.open?.planOpen, left = PLAN.on.flatMap(({ day }, k) => day.map((x, i) => ({ x, k, i })).filter(y => !planRead(k, y.i))), next = left[0];
+  let cue = ''; if (!open && next) { const n = esc(await planName(next.x)); cue = `<span class="chips pcs"><span><button class="ptk" data-pt="${next.k}.${next.i}" role="checkbox" aria-checked="false" aria-label="${T('pdone')}: ${n}">${TICK}</button><button data-pi="${[next.x.b, next.x.c, next.x.v]}">${n}</button></span></span>${left.length > 1 ? `<span class="more">+${left.length - 1}</span>` : ''}`; }
+  return `<div class="pline"><button class="pfold" data-fold="planOpen" aria-expanded="${open}">${T('plan')} ${open ? '▾' : '▸'}</button><span class="pr">${cue}<button class="pgear" data-pgear aria-label="${T('pmore')}">${PEN}</button></span></div>${open ? await planBlock() : ''}`;
+}
 /** Above the list of books: every plan, or the one asked for */
 async function planBlock(only) {
   await planReady(); return (await Promise.all(PLAN.on.map(async ({ p, now, day }, k) => {
     if (only !== undefined && k !== only) return ''; const name = PLAN.on.length > 1 && only === undefined ? esc(planTitle(p)) + ' · ' : '';
     if (now.over) return `<button class="lab plab" data-pset="${k}">${name}${T('pall')} ›</button>`;
-    const head = now.before ? `${T('pstart')} ${planDate(p.from)}` : now.late ? T('plate')(now.late) : now.today ? T('ptoday') : T('pthen');
+    const head = now.before ? `${T('pstart')} ${planDate(p.from)}` : now.late ? T('plate')(now.late) : now.today ? `${T('ptoday')} ${(p.was ?? 0) + p.done + 1}/${(p.was ?? 0) + now.n}` : T('pthen');
     return `<div class="plan"><button class="lab plab" data-pset="${k}">${name}${head} ›</button><button class="lnk" data-pdone="${k}">${T('pdone')}</button></div>${await planChips(day, 'data-pt', k, i => planRead(k, i))}${now.late ? `<button class="lnk" data-panew="${k}">${T('panew')} ›</button>` : ''}`;
   }))).join('');
 }
 /** Taps on what planBlock drew; true when it was one */
 async function planTap(e, again) {
   const at = s => e.target.closest(`[data-${s}]`)?.getAttribute(`data-${s}`), x = at('pi'), t = at('pt'), u = at('pu'), set = at('pset'), done = at('pdone'), anew = at('panew');
+  if (e.target.closest('[data-pnew]')) { closeSheet(); planSheet(); return true; }
+  if (e.target.closest('[data-pgear]')) { closeSheet(); if (PLAN.on.length > 1) planHome(); else planSheet(0); return true; }
   if (x) { const [b, c, v] = x.split(','); closeSheet(); go(b, +c, +v); return true; }
   if (t) {      // a tick put or taken away; the last one ends the day
     const [k, i] = t.split('.').map(Number), p = S.plans[k]; if (!planRead(k, i) && planLeft(k, i) < 0) { await planDayDone(k, again); return true; }
@@ -71,7 +81,7 @@ async function planTap(e, again) {
 async function planHome() {
   if (!(await planReady()).length) return planSheet();
   sheet(await planBlock() + `<div><button class="lnk" data-pnew>+ ${T('pnew')}</button></div><div><button class="lnk" data-pin>${T('pin')}</button></div>`, `<button class="lnk" data-back>‹ ${T('back')}</button><div class="lem">${T('plan')}</div>`);
-  $('#sh').onclick = e => { if (e.target.closest('[data-back]')) options(); }; $('#sb').onclick = e => { if (e.target.closest('[data-pnew]')) planSheet(); else if (e.target.closest('[data-pin]')) planOpen(); else planTap(e, planHome); };
+  $('#sh').onclick = e => { if (e.target.closest('[data-back]')) toSearch(); }; $('#sb').onclick = e => { if (e.target.closest('[data-pnew]')) planSheet(); else if (e.target.closest('[data-pin]')) planOpen(); else planTap(e, planHome); };
 }
 /** A file that somebody sent: chosen from the phone's files, or opened with the app from another one (boot.js) */
 function planOpen() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/json,.json'; i.onchange = async () => { const f = i.files[0]; if (f) planGot(f.size < 2e5 ? await f.text() : ''); }; i.click(); }
@@ -100,10 +110,10 @@ async function planSheet(k, d) {
   const week = () => `<div class="seg wd">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button data-wd="${i}" aria-pressed="${p.wd.includes(i)}">${esc(wdName(i))}</button>`).join('')}</div>`;
   const about = () => `<p class="mut">${T('pmin')(min)}${first ? `<br>${T('pfirst')}: ${esc(first)}` : ''}${thin ? `<br><b>${esc(T('pthin')(thin))}</b>` : ''}</p>`;
   const more = () => `<button class="fold grp" data-pmore aria-expanded="${!!planSheet.more}">${T('pmore')}</button>${planSheet.more ? `${parts()}<div class="st"><span>${T('pord')}</span><button class="lnk" data-pord>${esc(own ? T('pown') : T('po')[p.o][0])} ›</button></div>${week()}` : ''}`;
-  sheet((on ? now.over ? '' : `${before}${await planBlock(k)}${rest}<button class="fold" data-pwhole>${T('pwhole')} ›</button><button class="fold" data-pedit>${T('pchange')} ›</button>` : (edit !== undefined ? `<p class="mut">${T('pchangeN')}</p>` : S.plans.length ? '' : `<button class="lnk" data-pin>${T('pin')}</button>`) + `<div class="pfs">${named()}</div><div class="chips made">${['best', 'both', 'nt'].map(o => `<button data-po="${o}" aria-pressed="${!p.t && p.o === o}">${esc(T('po')[o][0])}</button>`).join('')}</div>${p.t ? '' : `<p class="mut">${esc(T('po')[p.o][1])}</p>`}<div class="pfs">${edit !== undefined ? '' : field('from', T('pfrom'), p.from)}${ends}</div>${about()}${more()}`)
+  sheet((on ? now.over ? '' : `${before}${await planBlock(k)}${rest}<button class="fold" data-pwhole>${T('pwhole')} ›</button><button class="fold" data-pedit>${T('pchange')} ›</button>` : (edit !== undefined ? `<p class="mut">${T('pchangeN')}</p>` : `<button class="lnk" data-pin>${T('pin')}</button>`) + `<div class="pfs">${named()}</div><div class="chips made">${['best', 'both', 'nt'].map(o => `<button data-po="${o}" aria-pressed="${!p.t && p.o === o}">${esc(T('po')[o][0])}</button>`).join('')}</div>${p.t ? '' : `<p class="mut">${esc(T('po')[p.o][1])}</p>`}${more()}<div class="pfs">${edit !== undefined ? '' : field('from', T('pfrom'), p.from)}${ends}</div>${about()}`)
     + (on && !now.over ? `<div class="pfs">${named()}${ends}</div>${week()}${about()}` : '')
-    + (on ? `<div class="wa"><button data-psend>${T('psend')}</button>${now.before ? '' : `<button data-ptell>${T('ptellB')}</button>`}</div><button class="lnk" data-pstop>${T('pstop')}</button>` : edit !== undefined ? `<button class="fold" data-pwhole>${T('psee')}</button><button class="go" data-psaveit>${T('pchangeB')}</button>` : `<button class="fold" data-pwhole>${T('psee')}</button><button class="go" data-pgo>${T('pgo')}</button>`), `<button class="lnk" data-back>‹ ${T('back')}</button><div class="lem">${on ? esc(planTitle(p)) : edit !== undefined ? T('pchange') : T('pnew')}${on && !now.over ? ` <span class="mut">${(p.was ?? 0) + p.done}/${(p.was ?? 0) + M.days}</span>` : ''}</div>`);
-  $('#sb').scrollTop = y; $('#sh').onclick = e => { if (e.target.closest('[data-back]')) edit !== undefined ? planSheet(edit) : S.plans.length ? planHome() : options(); };
+    + (on ? `<div class="wa"><button data-psend>${T('psend')}</button>${now.before ? '' : `<button data-ptell>${T('ptellB')}</button>`}</div>${S.plans.length === 1 ? `<div><button class="lnk" data-pnew>+ ${T('pnew')}</button></div>` : ''}<button class="lnk" data-pstop>${T('pstop')}</button>` : edit !== undefined ? `<button class="fold" data-pwhole>${T('psee')}</button><button class="go" data-psaveit>${T('pchangeB')}</button>` : `<button class="fold" data-pwhole>${T('psee')}</button><button class="go" data-pgo>${T('pgo')}</button>`), `<button class="lnk" data-back>‹ ${T('back')}</button><div class="lem">${on ? esc(planTitle(p)) : edit !== undefined ? T('pchange') : T('pnew')}${on && !now.over ? ` <span class="mut">${(p.was ?? 0) + p.done}/${(p.was ?? 0) + M.days}</span>` : ''}</div>`);
+  $('#sb').scrollTop = y; $('#sh').onclick = e => { if (e.target.closest('[data-back]')) edit !== undefined ? planSheet(edit) : S.plans.length > 1 ? planHome() : !on && S.plans.length ? planSheet(0) : toSearch(); };
   // a change to a plan that is on spreads the rest anew; one not yet begun is only drawn again
   const set = async o => { if (on) { S.plans[k] = planAnew({ ...p, ...o }, M, today); save(); planSheet(k); } else planSheet(undefined, { ...d, ...o }); };
   $('#sb').onchange = e => { const { pf } = e.target.dataset, v = e.target.value;

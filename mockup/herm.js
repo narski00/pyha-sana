@@ -17,7 +17,7 @@ function placed(at) {
 }
 function spot(e, word) {
   const V = e.closest('[data-v]'), v = +V.dataset.v, s = e.closest('section').dataset, lab = V.querySelector('.n'), no = lab?.dataset.l ?? v;      // as printed in this text
-  return { ref: `${bname(s.b, 1)} ${/:/.test(no) ? no : s.c + ':' + no}`, id: [s.b, s.c, v, ...word].join('.') };
+  return { ref: s.b === 'AddPs' ? `${bname(s.b, 1)}:${no.replace(/^1:/, '')}` : `${bname(s.b, 1)} ${/:/.test(no) ? no : s.c + ':' + no}`, id: [s.b, s.c, v, ...word].join('.') };
 }
 // the same for a word of a Latin Bible, whose text is not in words: w is the element round the word
 function placedLatin(w) {

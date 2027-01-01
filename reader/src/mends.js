@@ -3,6 +3,7 @@
 // One exception: the lost ends of four verses of KR 92 (`end`), some 18 words, and four smaller gaps (`word`: Deut 32:30, Judg 12:6, Job 6:1, Isa 66:24), eight words and a letter. Nothing is added to it without asking.
 // Each list holds for one version of a module; a newer one is read as it is. Found and checked 26 Dec 2026: KR 92 against raamattu.fi and a printed copy, the others by their own signs.
 import { plainText } from './markup.js';
+import { mendKd } from './kd.js';
 
 const words = s => s.trim().split(/\s*;\s*/).filter(Boolean);
 export const MENDS = {
@@ -68,6 +69,7 @@ export function mendBook(M, book, list) {
 }
 /** From now on the module gives its chapters mended */
 export function mended(mod) {
+  if (mod.name === 'KD' && mod.conf.get('Version') === '2.0') { const stored = mod.rawSlot.bind(mod); mod.rawSlot = async (t, slot) => mendKd(await stored(t, slot), mod.v11n.ref(t, slot)); return mod; }
   const M = MENDS[mod.name]; if (!M || mod.conf.get('Version') !== M.version) return mod;
   const books = new Set(Object.values(M).filter(Array.isArray).flat().map(x => (Array.isArray(x) ? x[0] : x).split(' ')[0])), kept = new Map(), read = mod.chapter.bind(mod);
   const joined = l => l.map(e => { const go = x => x.map(i => isText(i) ? { ...i, text: rejoin(i.text) } : i.items ? { ...i, items: go(i.items) } : i), items = go(e.items); return { ...e, items, text: plainText(items) }; });

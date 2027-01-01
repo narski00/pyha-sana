@@ -8,6 +8,21 @@ test('words get the grammar and gloss of the SBL text: elided, spelt otherwise, 
   assert.equal(w[2].map(x => x[0] + x[4]).join('').trim(), 'ἐν ἀρχῇ, ἀλλ᾽ γείνεται (ξένον).');
 });
 test('the print\'s ¶ is not shown', () => assert.equal(wordsOf(SBL, [['1', '1', 'Ἐν ἀρχῇ.¶ ἀλλὰ¶']])[1][0][2].map(x => x[0] + x[4]).join(''), 'Ἐν ἀρχῇ. ἀλλὰ '));
+test('an elided word is found whichever apostrophe SBL uses, and not taken for one that sounds like it', () => {
+  const sbl = { 1: [[1, '1', [['διὰ', 'G1223', '', '', ' ']]], [2, '2', [['δεῖ', 'G1163', '', '', ' '], ['δι\u02bc', 'G1223', '', '', ' ']]]] };
+  assert.equal(wordsOf(sbl, [['1', '1', 'δι\u1fbd']])[1][0][2][0][1], 'G1223');
+});
+test('a reading of its own takes its tags from the table, by the accent too', () => {
+  const sbl = { 1: [[1, '1', [['μενεῖ', 'G3306', 'V-FAI-3S', '', ' ']]]] }, tags = { 1.1: [['μένει', 'G3306', 'V-PAI-3S', 'remains'], ['συνζητεῖν', 'G4802', 'V-PAN', '']] };
+  assert.deepEqual(wordsOf(sbl, [['1', '1', 'μένει συνζητεῖν μενεῖ']], null, tags)[1][0][2].map(x => x[2]), ['V-PAI-3S', 'V-PAN', 'V-FAI-3S']);
+});
+test('a word twice in a verse takes each its own, and the same word accented otherwise is looked for elsewhere', () => {
+  const sbl = { 1: [[1, '1', [['τοῦ', 'G3588', 'T-GSM', '', ' '], ['τοῦ', 'G3588', 'T-GSN', '', ' '], ['μενεῖ', 'G3306', 'V-FAI-3S', '', ' ']]], [2, '2', [['μένει', 'G3306', 'V-PAI-3S', '', ' ']]]] };
+  assert.deepEqual(wordsOf(sbl, [['1', '1', 'τοῦ τοῦ μένει']])[1][0][2].map(x => x[2]), ['T-GSM', 'T-GSN', 'V-PAI-3S']);
+});
+test('a word the sources write apart is known', () => {
+  assert.deepEqual(wordsOf(SBL, [['1', '1', 'τουτέστιν']])[1][0][2].map(x => x.slice(1, 3)), [['G5123', 'CONJ']]);
+});
 test('the accent decides between words alike', () => assert.deepEqual(wordsOf(SBL, [['1', '2', 'ὅ ὁ']])[1][0][2].map(x => x[1]), ['G3739', 'G3588']));
 test('no file, a file cut short, a whole file', async () => {
   const u = file([['John.1.1', 'Ἐν ἀρχῇ']]); assert.equal(await head(async () => null), null); assert.equal(await head(from(u.subarray(0, u.length - 1))), null); assert.ok(await head(from(u)));

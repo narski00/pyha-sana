@@ -96,6 +96,7 @@ const fail = e => { console.error(e); UI.toast(UI.T('dlfail')); LOG.push(['VIRHE
 
 // The THGNT of the reader's own, in Hermeneus (own.js): there or not is looked up after the start, what was found last time holds until then
 let notesOfOwn = null; const ownNotes = () => notesOfOwn ??= fetch('data/THGapp.json').then(r => r.ok ? r.json() : null).catch(() => notesOfOwn = null);      // its apparatus (tools/thgnt_apparatus.py): only read when the text is there
+let tagsOfOwn = null; const ownTags = () => tagsOfOwn ??= fetch('data/THGtags.json').then(r => r.ok ? r.json() : null).catch(() => tagsOfOwn = null);      // the parsing of its own readings (tools/thgnt_tags.mjs)
 const OWNED = new Map(), addOwn = () => { UI.TEXTS[OWN] = { s: 'THGNT', n: 'Tyndale House Greek New Testament', l: 'grc', ln: ['fi', 'en', 'sv'].map(u => langName('grc', u)) }; };
 async function findOwn() {
   if (!SRC.apps.herm) { if (!UI.TEXTS[OWN]) return; } let h; try { h = SRC.apps.herm ? await ownHead() : null; } catch (e) { LOG.push(['VIRHE ' + (e.message ?? e), 0]); return; }
@@ -117,14 +118,12 @@ const SRC = {
     if (localStorage.getItem('own')) addOwn();
     UI.prune();
   },
-  /** Reads beforehand what the reader's workspaces and last texts need of the book being read, so that their first showing is as quick as the later ones. One at a time: what the reader asks for meanwhile goes between */
-  async warm(keys, b) { for (const k of new Set(keys)) { const m = MODS.get(k); if (m) await (m.bible ? this.load(k, b) : m.open.catch(() => { })); } },
   /** The search index of a text: the one kept, else worked out now */
   index: async t => await kept(t) ?? makeIndex(t),
   has: (t, b) => { const m = MODS.get(t), rare = BOOK[b].i >= RARE; return m?.books ? m.books.has(b) : !rare; }, // until the module has been opened: perhaps
   async load(t, book) {
     const m = MODS.get(t);
-    if (t === OWN) { if (!OWNED.has(book)) OWNED.set(book, ownBook(book, this.load('SBL', book), undefined, ownNotes()).catch(e => { OWNED.delete(book); LOG.push(['VIRHE ' + (e.message ?? e), 0]); return null; })); return OWNED.get(book); }
+    if (t === OWN) { if (!OWNED.has(book)) OWNED.set(book, ownBook(book, this.load('SBL', book), undefined, ownNotes(), ownTags()).catch(e => { OWNED.delete(book); LOG.push(['VIRHE ' + (e.message ?? e), 0]); return null; })); return OWNED.get(book); }
     if (!m) { if (!UI.TEXTS[t]) return null; const f = `data/${t}/${book}.json`; if (!PACKED.has(f)) PACKED.set(f, fetch(f).then(r => r.ok ? r.json() : null).catch(e => { PACKED.delete(f); throw e; })); return PACKED.get(f); }
     if (!m.cache.has(book)) m.cache.set(book, (async () => {
       const x = await m.open; m.books ??= new Set(x.books); return timed(`${m.name}: ${book}`, () => reader.ask('book', m.name, book, ['grc', 'hbo'].find(l => l === UI.TEXTS[t]?.l)));
@@ -190,20 +189,32 @@ const SRC = {
 // ---------- library: CrossWire's own catalogue ----------
 let CAT = null;
 function untar(b) { const out = [], text = (a, n) => new TextDecoder().decode(b.subarray(a, a + n)).replace(/\0.*$/s, ''); for (let p = 0; p + 512 <= b.length && b[p];) { const size = parseInt(text(p + 124, 12), 8) || 0; if (/\.conf$/.test(text(p, 100))) out.push(b.slice(p + 512, p + 512 + size)); p += 512 + Math.ceil(size / 512) * 512; } return out; }
-async function catalogue() {
-  if (CAT) return CAT;
-  await timed('luettelon lataus', () => phone.download('raw/mods.d.tar.gz', '_catalogue'));
+// The list is shown from the copy on the phone at once; a new one is fetched meanwhile, once for each start, and is used from the next opening of the library on
+let FETCHED = null;
+async function readList() {
   const packed = await phone.read('_catalogue'), raw = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const list = [];
   for (const f of untar(raw)) try { const c = parseConf(f); if ((/^(z|raw)(text|com)4?$/i.test(c.get('ModDrv') ?? '') || c.get('Dictionary')) && c.get('CipherKey') === undefined && c.name !== 'FinPR' && !GONE_.has(c.name)) list.push({ c, raw: f }); } catch { /* not a module we can read */ }
   // without our own list (no such file, no network) CrossWire's is enough
-  let ours = []; try { await phone.download(OURS + 'library.json', '_ours'); ours = JSON.parse(new TextDecoder().decode(await phone.read('_ours'))); } catch (e) { LOG.push(['oma luettelo: ' + (e.message ?? e), 0]); }
+  let ours = []; try { ours = JSON.parse(new TextDecoder().decode(await phone.read('_ours'))); } catch { /* not fetched yet */ }
   // a module of CrossWire's that we have mended (Biblia 1776) stands in place of theirs, as an update of it
   for (const x of ours) { const raw = new TextEncoder().encode(x.conf), c = parseConf(raw), i = list.findIndex(y => y.c.name === c.name); if (i >= 0) list.splice(i, 1); list.push({ c, raw, url: OURS + x.file, size: x.size }); }
-  if (ours.length) CAT = list;
-  return list;
+  // eBible's Bibles (tools/ebible.mjs), downloaded from eBible itself. The list of them is ours, so it is renewed without a new version of the app
+  let theirs = []; try { theirs = JSON.parse(new TextDecoder().decode(await phone.read('_ebible'))); } catch { /* not fetched yet */ }
+  const names = new Set(list.map(y => y.c.name));
+  for (const x of theirs) { const raw = new TextEncoder().encode(x.conf), c = parseConf(raw); if (!names.has(c.name)) list.push({ c, raw, url: x.file, size: x.size, eb: x }); }
+  return { list, whole: ours.length > 0 };
 }
-async function library() {
+const fetchList = () => FETCHED ??= (async () => {
+  await timed('luettelon lataus', () => Promise.all([phone.download('raw/mods.d.tar.gz', '_catalogue'), phone.download(OURS + 'library.json', '_ours').catch(e => LOG.push(['oma luettelo: ' + (e.message ?? e), 0])), phone.download(OURS + 'ebible.json', '_ebible').catch(e => LOG.push(['eBiblen luettelo: ' + (e.message ?? e), 0]))]));
+  const got = await readList(); if (got.whole) CAT = got.list; else FETCHED = null; return got.list;
+})().catch(e => { FETCHED = null; throw e; });
+async function catalogue() {
+  if (CAT) return CAT;
+  const had = await readList().catch(() => null); if (!had?.whole) return fetchList();
+  CAT = had.list; fetchList().catch(e => LOG.push(['luettelo: ' + (e.message ?? e), 0])); return CAT;
+}
+async function library(wanted) {
   const { sheet, T, S, $, draw, closeSheet } = UI, back = `<button class="lnk" data-back>‹ ${T('back')}</button><input id="lf" type="text" placeholder="${T('find')}" autocomplete="off" spellcheck="false">`;
   sheet(`<p class="mut">${T('load')}</p>`, back); $('#sh').onclick = e => { if (e.target.closest('[data-back]')) $('#bTxt').onclick(); };
   const { ABOUT } = await import('./about.js').catch(e => { fail(e); return { ABOUT: {} }; }), say = k => ABOUT[k]?.[{ fi: 0, en: 1, sv: 2 }[UI.S.lang]];
@@ -211,29 +222,38 @@ async function library() {
   // the texts that come with the app: they can be opened, not removed
   for (const [k, l] of [['KR38', 'fi'], ['SBL', 'grc'], ['WLC', 'hbo']]) list.push({ own: k, l, c: Object.assign(new Map([['Description', ''], ['Lang', l], ['ModDrv', 'zText']]), { name: k }) });
   const name_ = x => x.own === 'SBL' ? T('sblA') : x.own ? UI.TEXTS[x.own].n : full(x.c), byName = (a, b) => !!b.own - !!a.own || name_(a).localeCompare(name_(b));
+  // a language that only eBible has is folded under "other languages", under the name eBible gives it where the phone knows none
+  const lname = (l, g) => { const n = langName(l, S.lang), e = g?.[0]?.eb; return n !== l || !e ? n : [...new Set([e.ln, e.en])].filter(Boolean).join(' · ') || l; };
   const first = [S.lang, 'fi', 'en', 'sv', 'nb', 'de'], groups = new Map(), busy = new Set();
   const newer = x => { if (x.own) return false; const m = MODS.get('m:' + x.c.name); return !!m && (x.c.get('Version') ?? '').localeCompare(m.conf.get('Version') ?? '', 'en', { numeric: true }) > 0; }; // not back to an older one: CrossWire's Biblia 1776, when our list cannot be read
   const isCom = x => /com/i.test(x.c.get('ModDrv')), coms = list.filter(isCom);
-  for (const x of list) { x.l ??= plainLang(x.c.get('Lang')); if (!isCom(x)) (groups.get(x.l) ?? groups.set(x.l, []).get(x.l)).push(x); }
-  const at = l => { const i = first.indexOf(l); return i < 0 ? 99 : i; }, order = [...groups.keys()].filter(l => !ANCIENT.includes(l)).sort((a, b) => at(a) - at(b) || langName(a, S.lang).localeCompare(langName(b, S.lang), S.lang));
-  const unfolded = new Set([S.lang]);
+  for (const x of list) { x.l ??= plainLang(x.c.get('Lang')); if (!isCom(x) && !x.eb?.new) (groups.get(x.l) ?? groups.set(x.l, []).get(x.l)).push(x); }
+  const at = l => { const i = first.indexOf(l); return i < 0 ? 99 : i; }, foreign = l => !first.includes(l) && groups.get(l).every(x => x.eb), order = [...groups.keys()].filter(l => !ANCIENT.includes(l) && !foreign(l)).sort((a, b) => at(a) - at(b) || langName(a, S.lang).localeCompare(langName(b, S.lang), S.lang));
+  const unfolded = new Set([S.lang]), rows = new Map(); // rows: those of the folded groups, built when one is opened
+  $('#sb').removeEventListener('toggle', library.fill, true); $('#sb').addEventListener('toggle', library.fill = e => { const d = e.target, l = d.dataset.l; if (l && !$('#lf')?.value.trim()) d.open ? unfolded.add(l) : unfolded.delete(l); const body = d.open && rows.get(l); if (body) { rows.delete(d.dataset.l); d.insertAdjacentHTML('beforeend', body()); } }, true);
   const about_ = x => { const t = say(x.c.name); return t ? `<div class="abt">${esc(t)}</div>` : ''; };
   const item = x => { if (x.own) return `<div class="item"><button data-open="${x.own}"><b>${esc(name_(x))}</b><div class="mut">${T('bund')}</div>${about_(x)}</button></div>`; const n = x.c.name, on = MODS.has('m:' + n), mb = (x.size ?? +x.c.get('InstallSize')) / 1e6; return `<div class="item"><button data-open="${esc(n)}"><b>${esc(full(x.c))}</b>${RECOMMENDED.includes(n) ? ` <span class="rec">${T('rec')}</span>` : ''}<div class="mut">${[isCom(x) ? langName(x.l, S.lang) : '', mb ? mb.toFixed(1) + ' Mt' : '', on ? T('dled') : ''].filter(Boolean).join(' · ')}</div>${about_(x)}</button><button class="lnk" data-dl="${esc(n)}">${busy.has(n) ? T('dling') : newer(x) ? T('upd') : on ? T('del') : T('get')}</button></div>`; };
   const show = () => {
     const q = ($('#lf')?.value ?? '').trim().toLowerCase();
-    const hit = (x, name) => !q || (name + ' ' + langName(x.l, S.lang) + ' ' + x.c.name + ' ' + x.c.get('Description') + ' ' + name_(x)).toLowerCase().includes(q), rank = x => (RECOMMENDED.indexOf(x.c.name) + 1 || 99) * 100 + at(x.l);
-    const fold = (id, name, n, body) => n ? `<details class="lg" data-l="${esc(id)}" ${unfolded.has(id) || q ? 'open' : ''}><summary>${esc(name)} <span class="mut">${n}</span></summary>${body}</details>` : '';
+    const hit = (x, name) => !q || (name + ' ' + langName(x.l, S.lang) + ' ' + x.c.name + ' ' + x.c.get('Description') + ' ' + name_(x) + (x.eb ? ` ${x.eb.ln} ${x.eb.en}` : '')).toLowerCase().includes(q), rank = x => (RECOMMENDED.indexOf(x.c.name) + 1 || 99) * 100 + at(x.l);
+    rows.clear(); const fold = (id, name, n, body, built) => { if (!n) return ''; const now = unfolded.has(id) || q; if (!now && !built) rows.set(id, body); return `<details class="lg" data-l="${esc(id)}" ${now ? 'open' : ''}><summary>${esc(name)} <span class="mut">${n}</span></summary>${now || built ? body() : ''}</details>`; };
     const found = coms.filter(x => hit(x, T('coms') + ' ' + T(KIND[x.c.name] ?? 'rest'))).sort((a, b) => rank(a) - rank(b) || full(a.c).localeCompare(full(b.c)));
-    const comHtml = fold('*', T('coms'), found.length, ['church', 'evang', 'jew', 'rest'].map(k => { const g = found.filter(x => (KIND[x.c.name] ?? 'rest') === k); return g.length ? `<div class="lab">${T(k)}</div>${g.map(item).join('')}` : ''; }).join(''));
-    const html = order.map(l => { const name = langName(l, S.lang), g = groups.get(l).filter(x => hit(x, name)).sort(byName); return fold(l, name, g.length, g.map(item).join('')); });
+    const comHtml = fold('*', T('coms'), found.length, () => ['church', 'evang', 'jew', 'rest'].map(k => { const g = found.filter(x => (KIND[x.c.name] ?? 'rest') === k); return g.length ? `<div class="lab">${T(k)}</div>${g.map(item).join('')}` : ''; }).join(''));
+    const html = order.map(l => { const name = langName(l, S.lang), g = groups.get(l).filter(x => hit(x, name)).sort(byName); return fold(l, name, g.length, () => g.map(item).join('')); });
     // the original languages and other ancient ones together, out of the way of those who do not need them
     const old = ANCIENT.map(l => [l, (groups.get(l) ?? []).filter(x => hit(x, T('old') + ' ' + langName(l, S.lang))).sort(byName)]).filter(g => g[1].length);
-    const oldHtml = fold('**', T('old'), old.reduce((n, g) => n + g[1].length, 0), old.map(([l, g]) => fold('*' + l, langName(l, S.lang), g.length, g.map(item).join(''))).join(''));
-    $('#sb').innerHTML = `<p class="mut">${T('aiN')}</p>` + [html[0], comHtml, oldHtml, ...html.slice(1)].join(''); // the commentaries come after the Bibles in one's own language
+    const oldHtml = fold('**', T('old'), old.reduce((n, g) => n + g[1].length, 0), () => old.map(([l, g]) => fold('*' + l, langName(l, S.lang), g.length, () => g.map(item).join(''), true)).join(''), true); // built at once, as it is small
+    // eBible's other languages: their names only, until one is opened; a search shows at most 50 of their Bibles. What nobody has looked at yet comes last.
+    let room = 50; const cut = l => q ? l.slice(0, Math.max(0, room)).map(x => (room--, x)) : l;
+    const far = [...groups.keys()].filter(l => !ANCIENT.includes(l) && foreign(l)).map(l => [l, lname(l, groups.get(l))]).sort((a, b) => a[1].localeCompare(b[1], S.lang)).map(([l, name]) => [l, name, cut(groups.get(l).filter(x => hit(x, name)).sort(byName))]).filter(g => g[2].length);
+    const farHtml = fold('++', T('otherL'), far.length, () => far.map(([l, name, g]) => fold(l, name, g.length, () => g.map(item).join(''))).join(''));
+    const fresh = cut(list.filter(x => x.eb?.new && hit(x, T('unsorted'))).sort(byName)), freshHtml = fold('??', T('unsorted'), fresh.length, () => fresh.map(item).join(''));
+    $('#sb').innerHTML = `<p class="mut">${T('aiN')}</p>` + [html[0], comHtml, oldHtml, ...html.slice(1), farHtml, freshHtml].join(''); // the commentaries come after the Bibles in one's own language
   };
+  if (wanted) $('#lf').value = wanted;
   show(); $('#lf').oninput = show;
   $('#sb').onclick = async e => {
-    const d = e.target.closest('[data-dl]'), o = e.target.closest('[data-open]'), s = e.target.closest('summary'); if (s) { const l = s.parentNode.dataset.l; unfolded.has(l) ? unfolded.delete(l) : unfolded.add(l); return; }
+    const d = e.target.closest('[data-dl]'), o = e.target.closest('[data-open]');
     const n = (d ?? o) && (d?.dataset.dl ?? o.dataset.open); if (!n || busy.has(n)) return; if (list.some(x => x.own === n) && o) { S.texts = [n]; closeSheet(); return draw(S.v); } const key = 'm:' + n, x = list.find(x => x.c.name === n), have = known(), old = MODS.get(key);
     if (o && MODS.has(key)) { if (UI.TEXTS[key]) { S.texts = [key]; closeSheet(); draw(S.v); } return; }
     try {
@@ -279,5 +299,5 @@ if (info) welcome(info.version);      // what is new, once after an update; on a
 phone.on?.('file', e => { planGot(e.text ?? ''); });
 // Back closes what is open, then leaves the app
 cap?.nativeCallback?.('App', 'addListener', { eventName: 'backButton' }, () => {
-  if (UI.viewsShut()) return; const { $, closeSheet, find, closePop } = UI, full = $('#sheet.full:not([hidden]) [data-back]'); if (hermBack()) return; if (UI.closeRef()) return; if (UI.PICK.on) return UI.PICK.drop(); if ($('#pop').className && !$('#pop').hidden) closePop(); else if (full) full.click(); else if (!$('#sheet').hidden || find.open) closeSheet(); else if (UI.EDIT.on) UI.EDIT.set(false); else if (!$('#pop').hidden) closePop(); else cap.nativePromise('App', 'minimizeApp', {});
+  if (UI.viewsShut() || introShut()) return; const { $, closeSheet, find, closePop } = UI, full = $('#sheet.full:not([hidden]) [data-back]'); if (hermBack()) return; if (UI.closeRef()) return; if (UI.PICK.on) return UI.PICK.drop(); if ($('#pop').className && !$('#pop').hidden) closePop(); else if (full) full.click(); else if (!$('#sheet').hidden || find.open) closeSheet(); else if (UI.EDIT.on) UI.EDIT.set(false); else if (!$('#pop').hidden) closePop(); else cap.nativePromise('App', 'minimizeApp', {});
 });

@@ -8,13 +8,13 @@
   const card = (name, i) => { const c = document.createElement('div'); c.className = 'card'; c.dataset.i = i; c.innerHTML = '<button></button>'; c.firstChild.textContent = name; c.firstChild.setAttribute('aria-label', `${T('swap')}: ${name}`); return c; };
   // a card names both translations where the Old and the New Testament have their own
   const both = k => k.includes('|') ? k.split('|').map(short).join(' / ') : tname(k);
-  const cardName = p => { const keys = p.com ? [] : p.split ? keysOf(p.R.g) : [p.win.t]; return keys.some(k => k.includes('|')) ? keys.map(both).join(' + ') + (GS.length > 1 ? ` · ${bname(p.R.g.b, true)} ${p.R.g.c}` : '') : nameOf(p); };
+  const cardName = p => { const keys = p.com ? [] : p.split ? keysOf(p.R.g) : [p.win.t]; return keys.some(k => k.includes('|')) ? keys.map(both).join(' + ') + (GS.length > 1 ? ` · ${bname(p.R.g.b, true)}${chNo(p.R.g.b, p.R.g.c)}` : '') : nameOf(p); };
   // ---------- the size of each window's text: its number on the card, and a thin strip below it ----------
   const FL = document.createElement('div'); FL.id = 'efloat'; FL.hidden = true; ED.append(FL);
   FL.innerHTML = '<button data-s="-1">−</button><b></b><button data-s="1">+</button><button data-all><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg></button>';
   let sel = null, B = null;      // sel: the window whose strip is open. B: what was there when the cards were opened
   const num = p => Math.round(fsOf(p)), sized_ = c => { const p = P[+c.dataset.i], b = document.createElement('button'); b.className = 'sz'; b.textContent = num(p); b.setAttribute('aria-label', `${T('fsize')}: ${num(p)}`); b.setAttribute('aria-expanded', p.win === sel); c.append(b); };
-  const strip = () => { const i = P.findIndex(p => p.win === sel); FL.hidden = i < 0; if (i < 0) return; const c = CARDS.querySelector(`.card[data-i="${i}"] .sz`), R = ED.getBoundingClientRect(), r = c.getBoundingClientRect();
+  const strip = () => { const i = P.findIndex(p => p.win === sel); FL.hidden = i < 0; ED.classList.toggle('sizing', i >= 0); if (i < 0) return; const c = CARDS.querySelector(`.card[data-i="${i}"] .sz`), R = ED.getBoundingClientRect(), r = c.getBoundingClientRect();
     FL.querySelector('b').textContent = num(P[i]); FL.children[0].setAttribute('aria-label', T('fless')); FL.children[2].setAttribute('aria-label', T('fmore')); FL.children[3].setAttribute('aria-label', T('fsame'));
     const w = FL.offsetWidth, h = FL.offsetHeight, low = r.bottom + 4 + h <= R.height + R.top; FL.style.left = Math.max(4, Math.min(R.width - w - 4, r.left + r.width / 2 - R.left - w / 2)) + 'px'; FL.style.top = (low ? r.bottom + 4 : r.top - 4 - h) - R.top + 'px'; };
   FL.onclick = e => {

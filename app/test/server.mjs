@@ -15,8 +15,9 @@ createServer(async (q, r) => {
   const at = new URL(q.url, 'http://x'), p = decodeURIComponent(at.pathname);
   try {
     let b; if (p === '/sword/_catalogue') b = await readFile(CAT).catch(async () => { const x = Buffer.from(await (await fetch('https://www.crosswire.org/ftpmirror/pub/sword/raw/mods.d.tar.gz')).arrayBuffer()); await writeFile(CAT, x); return x; });
+    else if (p === '/sword/_ebible') b = await readFile(join(ROOT, 'external', 'ebible', 'ebible.json'));
     else if (p === '/sword/_holy') b = Buffer.from(await (await fetch('https://www.luterilainen.net/kirkkovuosi-kalenteri/lista/?ical=1')).arrayBuffer());
-    else if (/^\/sword\/[\w+-]+$/.test(p)) { for (const d of [...process.argv.slice(2), ZIPS]) if ((b = await readFile(join(d, p.slice(7) + '.zip')).catch(() => null))) break; if (!b) throw 0; }
+    else if (/^\/sword\/[\w+-]+$/.test(p)) { for (const d of [...process.argv.slice(2), ZIPS]) if ((b = await readFile(join(d, p.slice(7) + '.zip')).catch(() => null))) break; if (!b && /eb$/.test(p)) { const x = await fetch('https://ebible.org/sword/zip/' + p.slice(7) + '.zip'); if (x.ok) b = Buffer.from(await x.arrayBuffer()); } if (!b) throw 0; }      // eBible's, as the phone would fetch it
     else if (p.startsWith('/_herm/_lib/')) { const f = p.slice(12); if (!/^(manifest|sel|thgnt|[tx]\d+)$/.test(f)) throw 0;
       if (q.method === 'PUT') { const l = []; for await (const c of q) l.push(c); await mkdir(LIB, { recursive: true }); await writeFile(join(LIB, f), Buffer.concat(l)); if (f === 'manifest') { const k = at.searchParams.get('keep').split(','); for (const x of await readdir(LIB)) if (/^[tx]\d+$/.test(x) && !k.includes(x)) await rm(join(LIB, x)); } b = ''; }
       else { b = await readFile(f === 'thgnt' ? join(ROOT, '..', 'classics-reading-tools', 'external', 'hermeneus-own', 'THGNT.herm') : join(LIB, f)); const n = at.searchParams.get('n'), o = +at.searchParams.get('o'); if (n !== null) { b = b.subarray(o, o + +n); if (b.length < +n) throw 0; } } }

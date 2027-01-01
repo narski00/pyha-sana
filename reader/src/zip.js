@@ -9,7 +9,8 @@ export function safePath(name) {
   return p;
 }
 
-export async function unzip(bytes) {
+/** `later(name)`: for these files the Map holds a function that unpacks the file when it is asked for (memoryFiles knows them) */
+export async function unzip(bytes, later = () => false) {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let e = bytes.length - 22;
   while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
@@ -27,7 +28,8 @@ export async function unzip(bytes) {
     const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
     const data = bytes.subarray(start, start + csize);
     if (method !== 0 && method !== 8) throw new Error('Unsupported zip method ' + method);
-    files.set(name, method === 8 ? await unrawdeflate(data, size) : data.slice());
+    const unpack = async () => method === 8 ? unrawdeflate(data, size) : data.slice();
+    if (later(name)) { let got; files.set(name, () => got ??= unpack()); } else files.set(name, await unpack());
   }
   return files;
 }

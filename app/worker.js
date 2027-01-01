@@ -46,8 +46,9 @@ function wordList(items, X) {
 
 // ---------- questions from boot.js ----------
 const OPEN = new Map(); // name -> { mod, num }
-async function read(bytes) {
-  const files = await unzip(bytes), conf = [...files].find(([k]) => /(^|\/)mods\.d\/.+\.conf$/i.test(k));
+const TEXT = /\/(ot|nt)(\.[bcv]zz)?$/i;      // a testament's text itself: unpacked when something in it is read
+async function read(bytes, quick) {
+  const files = await unzip(bytes, quick ? n => TEXT.test(n) : undefined), conf = [...files].find(([k]) => /(^|\/)mods\.d\/.+\.conf$/i.test(k));
   if (!conf) throw new Error('no .conf in the zip');
   const text = typeof conf[1] === 'string' ? conf[1] : new TextDecoder().decode(conf[1]);
   if (/^Articles=1/m.test(text)) return { articles: JSON.parse(new TextDecoder().decode([...files].find(([k]) => k.endsWith('articles.json'))[1])), books: () => [] };      // a work by topic
@@ -62,7 +63,7 @@ const OPS = {
   async prepare(bytes, bible) { const mod = await read(bytes); if (mod.latin || mod.lsj) return { choices: {} }; return bible ? { choices: (await detectNumbering(mod)).choices, books: await booksOf(mod) } : { cover: await coverage(mod) }; },
   /** For a commentary downloaded before the app asked for this */
   async cover(bytes) { return coverage(await read(bytes)); },
-  async open(name, bytes, choices, books) { const mod = await read(bytes); OPEN.set(name, { mod, num: mod.articles || mod.latin || mod.lsj ? null : new Numbering(choices, mod.v11n) }); return { books: books ?? (mod.v11n && !mod.commentary ? await booksOf(mod) : mod.books().map(b => b.osis)) }; },
+  async open(name, bytes, choices, books) { const mod = await read(bytes, true); OPEN.set(name, { mod, num: mod.articles || mod.latin || mod.lsj ? null : new Numbering(choices, mod.v11n) }); return { books: books ?? (mod.v11n && !mod.commentary ? await booksOf(mod) : mod.books().map(b => b.osis)) }; },
   book(name, book, words) { const { mod, num } = OPEN.get(name); return bookRows(mod, num, book, words); },
   /** What a search needs of a whole text (search.js): of a module, or without bytes of a text that came with the app */
   async index(bytes, choices, text, l, books) {

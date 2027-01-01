@@ -198,7 +198,7 @@ function joinNames(raw, D) {
     const w = run.split(/[ ־]+/).filter(Boolean), tie = new Set(); let k = 0; for (const m of run.matchAll(/[^ ־]+([ ־]*)/g)) if (m[1].includes('־')) tie.add(k++); else k++;
     const out = []; for (let a = 0; a < w.length;) {
       let b = Math.min(w.length, a + 4); while (b > a + 1 && !M.has(fold(w.slice(a, b).join(''), D.l))) b--;
-      if (b > a + 1) out.push(`${side(w.slice(a, b))} / ${w.slice(a, b).join('')}`); else { while (b < w.length && tie.has(b - 1)) b++; out.push(w.slice(a, b).join(' ...0 ')); } a = b;
+      if (b > a + 1) out.push(`(${side(w.slice(a, b))} / ${w.slice(a, b).join('')})`); else { while (b < w.length && tie.has(b - 1)) b++; out.push(b > a + 1 ? `(${w.slice(a, b).join(' ...0 ')})` : w[a]); } a = b;
     } return out.join(' ');
   })).join('"');
 }
@@ -230,6 +230,8 @@ async function fromLatin(t, text, close) {
     }
     const g = HebLatin.guess(D.sounds, w)[0]; if (!g || close && HebLatin.apart(w, g) > (w.length > 5 ? 1 : 0)) lost = true; /* one letter off in a long word: a sheva heard or not, b(e)reshit */  return g ?? w;
   };
+  // a breathing typed as in beta code (e)n, ei)mi) is not a bracket
+  if (l === 'grc') text = text.replace(/(?<=[a-z])[()](?=[a-z])/gi, '');
   // names of two words (beer sheva, bet-lechem); ve-ahavta is one word
   if (l === 'hbo') { word('a'); lost = false; text = text.replace(/\b(ve|va|u|ha|ba|be|la|le|li|mi|me|ka|ke|she)-(?=[a-z])/gi, '$1').replace(/[a-z'`]+(?:[ -]+[a-z'`]+)+/gi, run => {
     const w = run.split(/[ -]+/), out = []; for (let a = 0; a < w.length;) { let b = Math.min(w.length, a + 4), f; for (; b > a + 1; b--) { const t = w.slice(a, b).join(''); f = HebLatin.guess(D.nameSounds, t)[0]; if (f && HebLatin.apart(t, f) <= 1) break; } out.push(b > a + 1 ? f.replace(/־/g, ' ') : w[a]); a = Math.max(b, a + 1); } return out.join(' ');
@@ -237,20 +239,23 @@ async function fromLatin(t, text, close) {
   const r = text.split(/((?<![^\s.…])\d+[jvlck](?=\s|$)|[a-z'`$]+)/i).map((w, i) => i % 2 ? word(w) : w).join(''); return lost ? null : r;
 }
 /** The verses of a text that fit: [[[book, chapter, verse, label, place in the chapter], places of the words, the verses after it that belong to the hit, other hits of the same chapter], ...] */
-async function search(t, text) {
+async function search(t, text, only) {      // only: in Greek and Hebrew, the dictionary word the words found must be ("this form" of one word: ἐν, not also ἕν)
   const D = await index(t); if (!D) return []; const q = BibleSearch.parse(joinNames(text, D).split('"').map((s, i) => s.replace(/[\p{L}\p{M}'’]+(-[\p{L}\p{M}'’]+)+/gu, w => i % 2 ? w.replace(/-/g, ' ') : '"' + w.replace(/-/g, ' ') + '"')).join('"'));   // Beer-Seba: two words side by side
   if (!D || !q.terms.length) return [];
+  const same = only && D.orig && new Set(kin(D, only));      // with its numbered variants (אִם: H0518, H0518B); a word without a number cannot be told apart, so it stays
   const test = (term, i) => {
     const w = fold(term.words[i].replace(/\*/g, ''), D.l), star = term.words[i].includes('*'); let ok;
     if (star) ok = f => D.forms[f].startsWith(w); else if (term.exact) ok = f => D.forms[f] === w;
     else if (D.orig) { const K = dictWords(D, term.words[i]); ok = f => K.has(D.keys[f]) || !D.keys[f] && D.forms[f] === w; }
     else { const k = D.l === 'fi' ? D.stem(w) : STEM[D.l](w); ok = f => D.keys[f] === k; }
-    const F = D.form, r = new Uint8Array(F.length), good = new Uint8Array(D.forms.length); if (w) for (let f = 0; f < good.length; f++) good[f] = ok(f) ? 1 : 0;
+    const F = D.form, r = new Uint8Array(F.length), good = new Uint8Array(D.forms.length); if (w) for (let f = 0; f < good.length; f++) good[f] = ok(f) && (!same || same.has(D.keys[f]) || !D.keys[f]) ? 1 : 0;
     for (let j = 0; j < r.length; j++) r[j] = good[F[j]]; return r;
   };
   const out = ([v, at, more, others]) => [D.ref(v), at, (more ?? []).map(([w, a]) => [D.ref(w), a]), (others ?? []).map(out)];
   return BibleSearch.run(q, D, test).map(out);
 }
+// How often: [occurrences, verses] in the hits of a search for one word
+const tally = found => { let n = 0, v = 0; for (const h of found.flatMap(h => [h, ...h[3]])) for (const a of [h[1], ...h[2].map(x => x[1])]) if (a.length) { n += a.length; v++; } return [n, v]; };
 /** Search results as a table for Excel: it wants a mark at the beginning to see that the text is UTF-8, and a semicolon where the comma is the decimal sign */
 const csvOf = (rows, sep = (1.5).toLocaleString().includes(',') ? ';' : ',') => '\ufeff' + rows.map(r => r.map(x => /[";,\r\n]/.test(x) ? `"${String(x).replace(/"/g, '""')}"` : x).join(sep)).join('\r\n') + '\r\n';
 /** The words of a verse found */

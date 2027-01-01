@@ -43,12 +43,12 @@ function holyList(again) {
 /** The lines above the books: the next holy day and its passages, each a way there; folded away it stays so. '' without the app, or switched off */
 function holyBlock(again) {
   if (!window.SRC || S.holy === false) return '';
-  const next = holyNext(holyList(again), new Date().toLocaleDateString('sv')); if (!next) return '';
-  const open = !S.open?.holyShut, link = x => {
+  const next = holyNext(holyList(again), new Date().toLocaleDateString('sv')); if (!next || next.d !== new Date().toLocaleDateString('sv')) return '';
+  const open = !!S.open?.holyOpen, link = x => {
     const [, from, to] = /^(.*?\d+:\d+|.*\d+)(.*)$/.exec(x), q = parseRef(from), b = q.books[0]?.id;
     return b && q.c ? `<button class="lnk" data-h="${b},${q.c},${q.v || 1}">${esc(`${bname(b, true)} ${q.c}${q.v ? ':' + q.v : ''}${to}`)}</button>` : `<span>${esc(x)}</span>`;
   };
-  return `<div class="holy"><button data-fold="holyShut" aria-expanded="${open}"><small>${T('holy')}</small><b>${esc(next.n)}</b></button>${open ? `${next.r.map(alts => `<div class="hrefs">${alts.map(link).join(`<span>${T('por')}</span>`)}</div>`).join('')}<small>luterilainen.net</small>` : ''}</div>`;
+  return `<div class="holy"><button data-fold="holyOpen" aria-expanded="${open}"><b>${esc(next.n)}</b></button>${open ? `${next.r.map(alts => `<div class="hrefs">${alts.map(link).join(`<span>${T('por')}</span>`)}</div>`).join('')}<small>luterilainen.net</small>` : ''}</div>`;
 }
 
 if (typeof module !== 'undefined') module.exports = { holyRead, holyNext, HOLY_URL };

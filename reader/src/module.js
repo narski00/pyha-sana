@@ -15,10 +15,10 @@ const validUtf8 = bytes => { try { strict.decode(bytes); return true; } catch { 
 
 /** A `files` object over a Map of path -> bytes, e.g. from unzip(). Paths are matched without regard to case. */
 export function memoryFiles(map) {
-  const lower = new Map([...map].map(([k, v]) => [k.toLowerCase(), v]));
+  const lower = new Map([...map].map(([k, v]) => [k.toLowerCase(), v])), get = async p => { const v = lower.get(p.toLowerCase()); return typeof v === 'function' ? v() : v; };
   return {
-    read: async p => lower.get(p.toLowerCase()) ?? null,
-    readRange: async (p, start, length) => lower.get(p.toLowerCase()).subarray(start, start + length),
+    read: async p => await get(p) ?? null,
+    readRange: async (p, start, length) => (await get(p)).subarray(start, start + length),
   };
 }
 

@@ -7,7 +7,7 @@ const cache = new Map();
 const kjvChapters = new Map([...CANONS.kjv.ot, ...CANONS.kjv.nt].map(([b, ...ch]) => [b, ch]));
 
 export function versification(name = 'KJV') {
-  const key = name.toLowerCase();
+  const key = name.toLowerCase().replace(/^synodalp$/, 'kjv');      // eBible's modules name it, but their index is laid out as KJV's
   if (!Object.hasOwn(CANONS, key)) throw new Error('Unknown versification: ' + name);
   if (!cache.has(key)) cache.set(key, new Versification(name, CANONS[key]));
   return cache.get(key);

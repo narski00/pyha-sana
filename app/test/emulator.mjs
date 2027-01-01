@@ -56,12 +56,14 @@ if (!phone) sh('settings', 'put', 'global', 'hide_error_dialogs', '1');   // the
 if (!phone) sh('am', 'force-stop', 'com.google.android.googlesdksetup');   // the emulator's own setup: when it hung before the setting above, its dialog stayed up and took our taps (26 Dec 2026)
 adb('install', '-r', '--user', '0', process.argv[2]); await start(); await calm(1500); shot('1-start');
 console.log(await js('return navigator.userAgent'), sh('wm', 'size'), await js('return [innerWidth, innerHeight, devicePixelRatio].join()'));
-if (!phone) await see('a new phone is introduced, three cards', `return !document.querySelector('#sheet').hidden && !!document.querySelector('.intro')`); await js(`closeSheet()`); await calm(500);
+if (!phone) { await calm(1500); await see('a new phone gets the first screen', `return !!document.querySelector('#intro') && S.b + S.c === '2Tim3'`); } await js(`introShut(); closeSheet(); go('Luke', 1, 1)`); await calm(1500);
 await see('opens straight into KR 1933/38', `return S.texts.join() === 'KR38' && document.querySelectorAll('[data-v]').length > 20`);
 check('the status bar is hidden', /type=statusBars [^\n]*visible=false/.test(sh('dumpsys', 'window')));
 await see('windows are tied by the browser', `return TIED`);
 await js(`document.querySelector('#bTxt').click(); document.querySelector('[data-lib]').click()`); for (let i = 0; i < 60 && !await js(`return !!document.querySelector('.lg')`); i++) await W(500);
 await see('CrossWire catalogue', `return document.querySelectorAll('.lg').length > 50`); await see('names in Finnish', `const t = [...document.querySelectorAll('.lg[data-l=fi] b')].map(b => b.textContent); return t.includes('Kirkkoraamattu 1992') && !t.some(x => /Finnish/.test(x)) && !/\\bgrc\\b/.test(document.querySelector('#sb').innerText)`); shot('2-library');
+// the rows of a folded group are built only when it is opened (1 Jan 2027): English, German and the commentaries, for what is downloaded here
+await js(`for (const d of document.querySelectorAll('details.lg[data-l=en], details.lg[data-l="*"]')) d.open = true`); await calm(1000);
 for (const n of part === 2 ? ['FinBiblia', 'KJV', 'Kretzmann', 'Fathers'] : ['FinBiblia', 'KJV', 'JFB', 'Kretzmann', 'Jacobs', 'Luther', 'Fathers']) { await js(`document.querySelector('[data-dl="${n}"]').click()`); for (let i = 0; i < 120 && !await js(`return !!(TEXTS['m:${n}'] || COMMS['m:${n}'])`); i++) await W(500); check('download ' + n, await js(`return !!(TEXTS['m:${n}'] || COMMS['m:${n}'])`)); }
 if (part !== 2) { // ---------- part 1: languages, windows, colours, dragging, commentaries ----------
 await see('every language has every text', `const k = o => Object.keys(o).sort().join(); return k(STR.en) === k(STR.fi) && k(STR.sv) === k(STR.fi) && k(GR.sv) === k(GR.en)`);
@@ -95,19 +97,18 @@ if (!phone) { const px = y => { const b = adb('exec-out', 'screencap'), w = b.re
 await see('a new reader is not told what is new', `return document.querySelector('#sheet').hidden && S.news === NEWS.v`, 'return S.news');
 await js(`USED = true; S.news = '0.1'; news(NEWS.v)`); await calm(800); shot('3e-news'); await see('after an update it is told', `return !document.querySelector('#sheet').hidden && !!document.querySelector('#sheet .newh')`);
 await tap('#sheet .newh button'); await calm(500); await js(`news(NEWS.v)`); await see('and only once', `return document.querySelector('#sheet').hidden && S.news === NEWS.v`);
-// a camera hole, which Android can pretend: nothing of the bar lies behind it, upright and turned, and in the old layout the page begins below it
+// a camera hole, which Android can pretend: nothing of the bar lies behind it, upright and turned, and with the bar hidden the text runs past it
 if (!phone) { const HOLE = 'com.android.internal.display.cutout.emulation.hole', turn = n => sh('settings', 'put', 'system', 'user_rotation', n);
   if (!sh('cmd', 'overlay', 'list').includes(HOLE)) check('the emulator can pretend a camera hole', false);
   else {
     sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('cmd', 'overlay', 'enable', '--user', '0', HOLE); await W(2000); await start(); await calm(1500); shot('3f-camera');
     const told = 'return JSON.stringify([window.CAMERA, document.documentElement.dataset.cam, innerWidth, innerHeight])';
     await see('the page is told where the camera is', `return CAMERA.side === 'top' && CAMERA.px > 0`, told);
-    await js(`bar(true)`); await see('the bar keeps clear of it', `const q = document.querySelector('#q').getBoundingClientRect(), t = document.querySelector('#bTxt').getBoundingClientRect(); return document.documentElement.dataset.cam === 'beside' ? q.right <= CAMERA.from && t.left >= innerWidth - CAMERA.rest : q.top >= CAMERA.px`, told);
-    await js(`S.below = true; camera()`); await see('the old layout: all of it below the camera', `return document.querySelector('#bar').getBoundingClientRect().top >= CAMERA.px`, told); await js(`S.below = false; camera()`);
-    // the hole of a Pixel 7, which the emulator's phone does not have: the bar on both sides of it
-    await js(`window.WAS = CAMERA; CAMERA = { side: 'top', px: 39, from: 193, rest: 193 }; camera()`); await calm(800); shot('3f-beside');
-    await see('a hole as in a Pixel 7: the bar on both sides of it', `const q = document.querySelector('#q').getBoundingClientRect(), t = document.querySelector('#bTxt').getBoundingClientRect(); return document.documentElement.dataset.cam === 'beside' && q.top < 39 && q.width > 100 && q.right <= 193 && t.left >= innerWidth - 193`, told);
-    await js(`S.below = 'gone'; camera(); bar(false)`); await calm(500); shot('3f-gone'); await see('the vanishing bar: the text runs past the camera', `return document.querySelector('#panes').getBoundingClientRect().top === 0`, told); await js(`bar(true)`); await see('and comes back below it', `return document.querySelector('#bar').getBoundingClientRect().top >= CAMERA.px`, told); await js(`S.below = false; camera()`);
+    await js(`bar(true)`); await see('the bar keeps clear of it', `return document.querySelector('#bar').getBoundingClientRect().top >= CAMERA.px`, told);
+    // the hole of a Pixel 7, which the emulator's phone does not have
+    await js(`window.WAS = CAMERA; CAMERA = { side: 'top', px: 39, from: 193, rest: 193 }; camera()`); await calm(800); shot('3f-below');
+    await see('a hole as in a Pixel 7: all of the bar below it, the search box in the middle', `const q = document.querySelector('#q').getBoundingClientRect(); return document.querySelector('#bar').getBoundingClientRect().top >= 39 && Math.abs(q.left + q.right - innerWidth) < 4`, told);
+    await js(`bar(false)`); await calm(500); shot('3f-gone'); await see('the bar hidden: the text runs past the camera', `return document.querySelector('#panes').getBoundingClientRect().top === 0`, told); await js(`bar(true)`); await see('and comes back below it', `return document.querySelector('#bar').getBoundingClientRect().top >= CAMERA.px`, told);
     await js(`bar(false); go('John', 3, 16)`); await calm(1500); shot('3f-past'); await see('with the bar hidden the text begins at the edge, and the verse gone to stands below the hole', `const v = [...document.querySelectorAll('.pane [data-v="16"]')].find(x => x.closest('section').dataset.b === 'John' && x.closest('section').dataset.c === '3').getClientRects()[0]; return document.querySelector('#panes').getBoundingClientRect().top === 0 && v.top >= 39 && v.top < 120`, told);
     await js(`CAMERA = WAS; bar(true); camera()`);
     for (const [n, side] of [['1', 'left'], ['3', 'right']]) { turn(n); await W(2500); await calm(1000); shot('3g-turned-' + side);
@@ -204,7 +205,7 @@ await see('three windows: no boxes behind verse numbers, names or chains', `retu
   await pinch(.8, .5); const small = await js('return S.fs'); shot('4i-small'); await pinch(.5, .8); const big = await js('return S.fs'), now = await js(at);
   check('pinching three windows: smaller, then larger again', small < fs - 2 && big > small + 2, [fs, small, big]); check('the verses stay where they were', now === was, [was, now]); await see('all of the text is laid out again', `return STILL.size === 0 && ![...document.querySelectorAll('.run section, .run section > *')].some(e => e.style.contentVisibility)`); await js('S.fs = ' + fs + '; save()'); }
 // search over verses and chapters: a preview, the others of the chapter on request
-await tap('#q'); await calm(2000); await see('search page: books first, bookmarks last, the rest folded', `const l = [...document.querySelectorAll('#fb .lab')].map(x => x.textContent); return l[0] === 'Uusi testamentti' && l.at(-1) === 'Kirjanmerkit' && [...document.querySelectorAll('.fold')].every(x => x.getAttribute('aria-expanded') === 'false')`);
+await tap('#q'); await calm(2000); await see('search page: books first, bookmarks last, the rest folded', `const l = [...document.querySelectorAll('#fb .h')].map(x => x.textContent).filter(x => x !== 'Tänään'); return l[0] === 'Uusi testamentti' && l.at(-1) === 'Kirjanmerkit' && [...document.querySelectorAll('.fold')].every(x => x.getAttribute('aria-expanded') === 'false')`);
 await js(`const q = document.querySelector('#q'); S.texts = ['KR38']; q.value = 'usko 0l tappaa'; q.oninput()`); for (let i = 0; i < 40 && !await js(`return !!document.querySelector('.oth')`); i++) await W(500); await calm(1200); await tap('.oth'); await calm(1000); shot('4j-chapters'); await see('words in the same chapter, the others on request', `return document.querySelectorAll('.others .hit').length > 0 && document.querySelector('.hit.res').innerText.length < 260`); await js('closeSheet()'); await calm(500);
 await js(`S.texts = ['m:FinBiblia', 'm:KJV']; await go('Rom', 8, 28)`); await calm(2000);
 await see('Apocrypha: Sirach opens, the Bible still ends at Revelation', `const v = await verses('KR38', 'Sir', 1); return v.length === 27 && v[0][2].startsWith('Kaikki viisaus') && await step('Rev', 22, 1) === null && await step('Jdt', 1, -1) === null`);

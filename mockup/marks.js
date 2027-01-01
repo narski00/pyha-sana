@@ -4,7 +4,7 @@
 const PICK = { on: null };      // { b, from: [c, v], a: [c, v], z: [c, v], t: text } or { com: element, at: context, from, a, z (characters) }
 const inRange = (m, c, v) => { const x = c * 1000 + v; return x >= m[1] * 1000 + m[2] && x <= (m[3] || m[1]) * 1000 + (m[4] || m[2]); };
 const markAt = (b, c, v) => S.marks.find(m => !m[5] && m[0] === b && inRange(m, c, v));
-const markName = m => `${bname(m[0], 1)} ${m[1]}:${m[2]}${m[3] && (m[3] !== m[1] || m[4] !== m[2]) ? '–' + (m[3] !== m[1] ? m[3] + ':' : '') + m[4] : ''}`;
+const markName = m => `${bname(m[0], 1)}${m[0] === 'AddPs' ? ':' : ` ${m[1]}:`}${m[2]}${m[3] && (m[3] !== m[1] || m[4] !== m[2]) ? '–' + (m[3] !== m[1] ? m[3] + ':' : '') + m[4] : ''}`;
 const markChip = (m, long) => m[5] ? `${m[5].a ? shortAuthor(m[5].a) : COMMS[m[5].k] ? abbr(m[5].k) : m[5].n ?? ''}${m[0] ? ' · ' + markName(m) : long && m[5].a && m[5].n ? ' · ' + m[5].n : ''}` : markName(m);
 
 // ---------- the words of a commentary: its text as one string, with a line break between paragraphs ----------
@@ -32,7 +32,7 @@ function sentencesOf(s) {
 
   // ---------- painting ----------
   const inPick = (b, c, v) => { const p = PICK.on, x = c * 1000 + v; return !!p && !p.com && p.b === b && x >= p.a[0] * 1000 + p.a[1] && x <= p.z[0] * 1000 + p.z[1]; };
-  const verses_ = (root, k) => { for (const s of root.matches?.('section') ? [root] : root.querySelectorAll('section')) { if (s.classList.contains('notes')) continue; const b = s.dataset.b, c = +s.dataset.c, l = S.marks.filter(m => !m[5] && m[0] === b && c >= m[1] && c <= (m[3] || m[1]));
+  const verses_ = (root, k) => { for (const s of root.matches?.('section') ? [root] : root.parentNode?.matches?.('section') ? [root.parentNode] : root.querySelectorAll('section')) { if (s.classList.contains('notes')) continue; const b = s.dataset.b, c = +s.dataset.c, l = S.marks.filter(m => !m[5] && m[0] === b && c >= m[1] && c <= (m[3] || m[1]));
     if (!l.length && !k && !PICK.on) continue; for (const e of s.querySelectorAll('[data-v]')) { const v = +e.dataset.v; e.classList.toggle('hl', l.some(m => inRange(m, c, v))); const on = inPick(b, c, v), row = e.classList.contains('row'); if (!row) tint(e, on, s.now?.[0]); else e.querySelectorAll('.t').forEach(t => tint(t, on, textAtSpot(t, s))); } } };
   const tint = (e, on, t) => { e.classList.toggle('sel', on && t === PICK.on.t); e.classList.toggle('sel2', on && t !== PICK.on.t); };      // the text that is copied clearly, the same verse in the others faintly; a mark is on the verse, in them all
   const context = com => {      // which commentary, and where, a piece of it stands
@@ -116,9 +116,9 @@ function sentencesOf(s) {
   const send = async (how, text) => { try { if (window.SRC?.[how]) await SRC[how](text); else if (how === 'share' && navigator.share) await navigator.share({ text }); else await navigator.clipboard.writeText(text); return true; } catch (e) { if (e?.name !== 'AbortError') toast(T('cfail')); return false; } };
   /** What is chosen, in pieces: the verses with their printed numbers, the place, the name of the translation */
   async function piece(p) {
-    if (p.com) { const { k, b, c, v, a, n } = p.at, m = n || targum(k, b)?.n || COMMS[k], mt = 'mt' in p.com.dataset && T('mt'); return { vs: [['', p.f.s.slice(p.a, p.z).replace(/\n/g, '\n\n')]], ref: b ? `${bname(b, 1)} ${c}:${v}` : '', name: [a, n || !a ? m : '', mt].filter(Boolean).join(', '), com: true }; }
+    if (p.com) { const { k, b, c, v, a, n } = p.at, m = n || targum(k, b)?.n || COMMS[k], mt = 'mt' in p.com.dataset && T('mt'); return { vs: [['', p.f.s.slice(p.a, p.z).replace(/\n/g, '\n\n')]], ref: b ? verseRef(b, c, v, 1) : '', name: [a, n || !a ? m : '', mt].filter(Boolean).join(', '), com: true }; }
     const vs = []; for (let c = p.a[0]; c <= p.z[0]; c++) for (const [v, l, w] of await verses(p.t, p.b, c)) if (c * 1000 + v >= p.a[0] * 1000 + p.a[1] && c * 1000 + v <= p.z[0] * 1000 + p.z[1]) vs.push([l, plainOf(w), c]);
-    return { vs: vs.map(([l, w, c]) => [ownNumber(l, c).v, w]), ref: vs.length ? `${bname(p.b, 1)} ${placeOf(vs.map(x => [x[2], x[0]]))}` : '', name: tname(p.t) };
+    return { vs: vs.map(([l, w, c]) => [ownNumber(l, c).v, w]), ref: vs.length ? `${bname(p.b, 1)}${p.b === 'AddPs' ? ':' : ' '}${placeOf(vs.map(x => [x[2], x[0]])).replace(p.b === 'AddPs' ? /1:/g : /^$/, '')}` : '', name: tname(p.t) };
   }
   const CP = () => ({ ref: true, name: true, nums: false, quo: false, ...S.copy });
   function compose(x) {
